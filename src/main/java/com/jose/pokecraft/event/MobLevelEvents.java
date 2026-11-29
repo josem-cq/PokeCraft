@@ -103,12 +103,14 @@ public class MobLevelEvents {
         if (!player.getUUID().equals(MobOrderManager.getOwnerId(mob)) || player.isShiftKeyDown()) return;
 
         MobLevelData data = MobLevelManager.readLive(mob);
-        double perLevel = MobLevelManager.xpPerLevel(mob.getType(), mob.level());
         Component name = MobStrengthManager.coloredName(mob, mob.hasCustomName() ? mob.getCustomName() : mob.getDisplayName());
 
-        if (!data.giveLevelOfXp(perLevel)) {
+        if (data.isMaxLevel()) {
             player.displayClientMessage(Component.translatable("message.pokecraft.xp_treat.max", name), true);
         } else {
+            // 0,75 * multiplicador * fortaleza a la barra actual (con subida automática, sobrante y tope en el nivel 8).
+            double unit = MobLevelManager.xpUnit(mob.getType(), mob.level());
+            int gained = data.addXp(MobLevelManager.treatXp(mob.getType(), mob.level()), unit);
             MobLevelManager.writeLive(mob, data);
             if (!player.getAbilities().instabuild) {
                 held.shrink(1);
@@ -117,7 +119,12 @@ public class MobLevelEvents {
                 level.sendParticles(ParticleTypes.HAPPY_VILLAGER, mob.getX(), mob.getY(0.7D), mob.getZ(), 8, 0.4D, 0.4D, 0.4D, 0.0D);
                 level.playSound(null, mob.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.NEUTRAL, 0.8F, 1.0F);
             }
-            player.displayClientMessage(Component.translatable("message.pokecraft.xp_treat.fed", name, data.available), true);
+            if (gained > 0) {
+                MobLevelManager.onLevelUp(mob, data); // aviso de subida por el indicador del mod
+            } else {
+                player.displayClientMessage(Component.translatable("message.pokecraft.xp_treat.fed", name,
+                        Math.round(data.progress(unit) * 100.0F)), true);
+            }
         }
         event.setCancellationResult(InteractionResult.SUCCESS);
         event.setCanceled(true);

@@ -2,6 +2,7 @@ package com.jose.pokecraft.level;
 
 import com.jose.pokecraft.PokeCraftMod;
 import com.jose.pokecraft.ai.MobOrderManager;
+import com.jose.pokecraft.ai.MobStatusDisplay;
 import com.jose.pokecraft.item.CapturedBall;
 import com.jose.pokecraft.item.PokeballItem;
 import com.jose.pokecraft.pokedex.MobStrength;
@@ -59,10 +60,12 @@ public final class MobLevelManager {
     /** Radio (bloques) alrededor de la víctima dentro del cual los aliados reciben la XP. */
     public static final double XP_RADIUS = 32.0D;
 
-    // Bonificaciones por nivel por encima del 1 (ajustables aquí).
-    public static final double HEALTH_PER_LEVEL = 0.02D;   // +2 % de la vida base por nivel (ADD_MULTIPLIED_BASE)
-    public static final double DAMAGE_PER_LEVEL = 0.02D;   // +2 % del ataque base por nivel (ADD_MULTIPLIED_BASE)
-    public static final double ARMOR_PER_LEVEL = 0.05D;    // +0,05 de armadura por nivel (ADD_VALUE)
+    // Bonificaciones lineales por nivel (0..8, sin restar 1; ajustables aquí).
+    public static final double HEALTH_PER_LEVEL = 0.15D;   // +15 % de la vida base por nivel (ADD_MULTIPLIED_BASE): +120 % a nivel 8
+    public static final double DAMAGE_PER_LEVEL = 0.15D;   // +15 % del ataque base por nivel (ADD_MULTIPLIED_BASE): +120 % a nivel 8
+    public static final double ARMOR_PER_LEVEL = 0.5D;     // +0,5 de armadura por nivel (ADD_VALUE): +4 a nivel 8
+    /** La golosina de XP da esta fracción de {@code multiplicador * fortaleza} (el coste del hito 1). */
+    public static final double TREAT_XP_FACTOR = 0.75D;
 
     /** Fracción de la vida máxima con la que el mob sale de la bola de reserva tras un golpe letal. */
     public static final float RESERVE_REVIVE_FRACTION = 0.25F;
@@ -151,8 +154,8 @@ public final class MobLevelManager {
         return Math.max(0.0D, stats.health()) * (1.0D + Math.max(0.0D, stats.armor())) * attack;
     }
 
-    /** XP constante que cuesta cada nivel de un mob de este tipo, según su categoría de fortaleza. */
-    public static double xpPerLevel(EntityType<?> type, Level level) {
+    /** Unidad de XP de un mob: {@code multiplicador_categoria * fortaleza_xp}. El coste de cada nivel es esta unidad por el hito de Fibonacci. */
+    public static double xpUnit(EntityType<?> type, Level level) {
         MobStrength tier = MobStrengthManager.tierOf(type, level);
         double multiplier = switch (tier) {
             case LEGENDARY -> 1.0D;
@@ -190,9 +193,23 @@ public final class MobLevelManager {
                         && owner.equals(MobOrderManager.getOwnerId(mob)) && mob.distanceToSqr(dead) <= radiusSqr);
         for (Mob ally : allies) {
             MobLevelData data = readLive(ally);
-            data.addXp(xp, xpPerLevel(ally.getType(), level));
+            int gained = data.addXp(xp, xpUnit(ally.getType(), level));
             writeLive(ally, data);
+            if (gained > 0) onLevelUp(ally, data);
         }
+    }
+
+    /** Tras subir de nivel un mob vivo: reaplica sus bonificaciones y avisa al dueño por el indicador del mod. */
+    public static void onLevelUp(Mob mob, MobLevelData data) {
+        refresh(mob);
+        if (ownerOf(mob) instanceof ServerPlayer owner) {
+            MobStatusDisplay.showLevelUp(owner, mob, data.level, data.pendingUnlocks());
+        }
+    }
+
+    /** XP de la golosina: {@code 0,75 * multiplicador * fortaleza}. */
+    public static double treatXp(EntityType<?> type, Level level) {
+        return TREAT_XP_FACTOR * xpUnit(type, level);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -205,7 +222,7 @@ public final class MobLevelManager {
      * estadísticas de un mob guardado sin tocar su NBT (tooltips).
      */
     public static void applyLevelBonuses(AttributeMap attributes, int level, boolean permanent) {
-        int extra = Math.max(0, level - 1);
+        int extra = Math.max(0, Math.min(MobLevelData.MAX_LEVEL, level));
         setBonus(attributes, Attributes.MAX_HEALTH, ID_HEALTH, extra * HEALTH_PER_LEVEL,
                 AttributeModifier.Operation.ADD_MULTIPLIED_BASE, permanent);
         setBonus(attributes, Attributes.ATTACK_DAMAGE, ID_DAMAGE, extra * DAMAGE_PER_LEVEL,

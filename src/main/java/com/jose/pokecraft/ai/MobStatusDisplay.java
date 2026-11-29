@@ -67,6 +67,17 @@ public final class MobStatusDisplay {
                 Component.translatable("message.pokecraft.pvp_changed", pvpLabel(pvp)).withStyle(ChatFormatting.GRAY));
     }
 
+    /**
+     * Al subir de nivel un aliado (por el mismo indicador de dos líneas, sin chat y sin exigir el palo):
+     * "[X] subió a nivel N" y, debajo, los slots que quedan por desbloquear (vacía si no hay ninguno).
+     */
+    public static void showLevelUp(ServerPlayer player, Mob mob, int level, int pendingUnlocks) {
+        Component second = pendingUnlocks > 0
+                ? Component.translatable("message.pokecraft.level_up_unlocks", pendingUnlocks).withStyle(ChatFormatting.GREEN)
+                : Component.empty();
+        send(player, Component.translatable("message.pokecraft.level_up", name(mob), level), second);
+    }
+
     private static void send(ServerPlayer player, Component modeLine, Component stateLine) {
         PacketDistributor.sendToPlayer(player, new ModeStatusPayload(modeLine, stateLine));
     }

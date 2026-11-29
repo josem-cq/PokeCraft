@@ -46,19 +46,17 @@ import java.util.function.BiPredicate;
  * Los números de nivel se sincronizan con un ContainerData (16 bits por valor, de sobra: nivel <= 100, barra en milésimas).
  */
 public class TrainingTableMenu extends AbstractContainerMenu {
-    /** Botón de menú para subir de nivel; los ids 0..7 desbloquean el slot con ese ordinal. */
-    public static final int BTN_LEVEL_UP = 8;
+    // Botones de menú: los ids 0..7 desbloquean el slot con ese ordinal (el nivel sube solo por XP, no hay botón).
 
     public static final int D_HAS_MOB = 0;
     public static final int D_LEVEL = 1;
     /** Progreso de la barra en milésimas (0..1000). */
     public static final int D_PROGRESS = 2;
-    public static final int D_AVAILABLE = 3;
-    public static final int D_MASK = 4;
-    public static final int D_PENDING = 5;
+    public static final int D_MASK = 3;
+    public static final int D_PENDING = 4;
     /** Lo que llena la barra matar a un mob tan fuerte como este, en milésimas de barra (para dibujar las divisiones). */
-    public static final int D_STEP = 6;
-    private static final int D_COUNT = 7;
+    public static final int D_STEP = 5;
+    private static final int D_COUNT = 6;
 
     public static final int BALL_X = 10;
     public static final int BALL_Y = 80;
@@ -139,15 +137,15 @@ public class TrainingTableMenu extends AbstractContainerMenu {
             for (int i = 0; i < D_COUNT; i++) data.set(i, 0);
             return;
         }
-        double perLevel = type != null ? MobLevelManager.xpPerLevel(type, level) : 1.0D;
+        double unit = type != null ? MobLevelManager.xpUnit(type, level) : 1.0D;
+        double needed = d.xpNeeded(unit);
         data.set(D_HAS_MOB, 1);
         data.set(D_LEVEL, d.level);
-        data.set(D_PROGRESS, Math.round(d.progress(perLevel) * 1000.0F));
-        data.set(D_AVAILABLE, d.available);
+        data.set(D_PROGRESS, Math.round(d.progress(unit) * 1000.0F));
         data.set(D_MASK, d.unlockedMask);
         data.set(D_PENDING, d.pendingUnlocks());
         double own = type != null ? MobLevelManager.xpStrength(type, level) : 0.0D;
-        data.set(D_STEP, perLevel > 0.0D ? (int) Math.min(1000L, Math.round(own / perLevel * 1000.0D)) : 1000);
+        data.set(D_STEP, needed > 0.0D ? (int) Math.min(1000L, Math.round(own / needed * 1000.0D)) : 1000);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -238,18 +236,13 @@ public class TrainingTableMenu extends AbstractContainerMenu {
     @Override
     public boolean clickMenuButton(Player player, int id) {
         if (level.isClientSide) return false;
-        boolean changed;
-        if (id == BTN_LEVEL_UP) {
-            changed = modify((entity, d) -> d.levelUp());
-            if (changed) playSound(SoundEvents.PLAYER_LEVELUP, 1.2F);
-        } else if (id >= 0 && id < MobSlot.values().length) {
-            MobSlot type = MobSlot.byIndex(id);
-            changed = modify((entity, d) -> d.unlock(type));
-            if (changed) playSound(SoundEvents.ENCHANTMENT_TABLE_USE, 1.0F);
-        } else {
-            return false;
+        if (id < 0 || id >= MobSlot.values().length) return false;
+        MobSlot type = MobSlot.byIndex(id);
+        boolean changed = modify((entity, d) -> d.unlock(type));
+        if (changed) {
+            playSound(SoundEvents.ENCHANTMENT_TABLE_USE, 1.0F);
+            loadGear();
         }
-        if (changed) loadGear();
         return changed;
     }
 

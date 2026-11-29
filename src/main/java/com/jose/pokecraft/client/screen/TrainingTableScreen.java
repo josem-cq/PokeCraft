@@ -11,8 +11,6 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.locale.Language;
@@ -65,8 +63,6 @@ public class TrainingTableScreen extends AbstractContainerScreen<TrainingTableMe
     private static final int INFO_W = 126;
     private static final int INFO_H = 88;
 
-    private Button levelUpButton;
-
     public TrainingTableScreen(TrainingTableMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         this.imageWidth = 256;
@@ -77,27 +73,10 @@ public class TrainingTableScreen extends AbstractContainerScreen<TrainingTableMe
         this.inventoryLabelY = 134;
     }
 
-    @Override
-    protected void init() {
-        super.init();
-        levelUpButton = addRenderableWidget(Button.builder(Component.literal("+"), button -> sendButton(TrainingTableMenu.BTN_LEVEL_UP))
-                .bounds(leftPos + 198, topPos + 15, 50, 14)
-                .tooltip(Tooltip.create(Component.translatable("gui.pokecraft.training.level_up")))
-                .build());
-    }
-
     private void sendButton(int id) {
         if (minecraft != null && minecraft.gameMode != null) {
             minecraft.gameMode.handleInventoryButtonClick(menu.containerId, id);
         }
-    }
-
-    @Override
-    protected void containerTick() {
-        super.containerTick();
-        levelUpButton.active = menu.hasMob()
-                && menu.getData(TrainingTableMenu.D_AVAILABLE) > 0
-                && menu.getData(TrainingTableMenu.D_LEVEL) < MobLevelData.MAX_LEVEL;
     }
 
     @Override
@@ -127,7 +106,7 @@ public class TrainingTableScreen extends AbstractContainerScreen<TrainingTableMe
                 g.blitSprite(XP_FG, BAR_W, BAR_H, 0, 0, bx, by, fill, BAR_H);
             }
             int step = menu.getData(TrainingTableMenu.D_STEP);
-            if (step > 0 && step < 1000) {
+            if (step > 0 && step < 1000 && BAR_W * step / 1000 >= 3) { // sin divisiones si quedarían a menos de 3 px
                 for (int mark = step; mark < 1000; mark += step) {
                     int px = bx + BAR_W * mark / 1000;
                     g.fill(px, by, px + 1, by + BAR_H, 0xB0000000);
@@ -283,8 +262,6 @@ public class TrainingTableScreen extends AbstractContainerScreen<TrainingTableMe
             Component level = Component.translatable("gui.pokecraft.training.level",
                     menu.getData(TrainingTableMenu.D_LEVEL), MobLevelData.MAX_LEVEL);
             g.drawString(font, level, imageWidth - 8 - font.width(level), titleLabelY, TEXT_DARK, false);
-            g.drawString(font, Component.translatable("gui.pokecraft.training.available",
-                    menu.getData(TrainingTableMenu.D_AVAILABLE)), BAR_X, BAR_Y + BAR_H + 4, TEXT_DARK, false);
         }
 
         boolean pending = menu.hasMob() && menu.getData(TrainingTableMenu.D_PENDING) > 0;
@@ -372,11 +349,9 @@ public class TrainingTableScreen extends AbstractContainerScreen<TrainingTableMe
         return lines;
     }
 
+    /** Cada nivel es un hito: el siguiente desbloqueo llega al subir al nivel siguiente (-1 si ya está al máximo). */
     private static int nextMilestone(int level) {
-        for (int milestone : MobLevelData.MILESTONES) {
-            if (milestone > level) return milestone;
-        }
-        return -1;
+        return level < MobLevelData.MAX_LEVEL ? level + 1 : -1;
     }
 
     // ---------------------------------------------------------------------------------------------
