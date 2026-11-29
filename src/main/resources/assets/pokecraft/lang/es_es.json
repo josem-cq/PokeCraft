@@ -132,6 +132,6 @@
   "pokecraft.slot.armor.hint": "Armadura: suma defensa y aplica sus encantamientos",
   "pokecraft.slot.main_hand.hint": "Arma, herramienta, bloque o tótem (no pociones, flechas, fuegos artificiales, bolas ni armadura)",
   "pokecraft.slot.off_hand.hint": "Tótem de la inmortalidad, flechas o cohetes",
-  "pokecraft.slot.potion.hint": "Pociones u otros ítems con efectos con duración (no instantáneos): se suman a los efectos del mob mientras esté activo",
+  "pokecraft.slot.potion.hint": "Pociones y cualquier ítem comestible o bebible que dé efectos con duración (no instantáneos): se suman a los efectos del mob mientras esté activo",
   "pokecraft.slot.reserve_ball.hint": "Bola vacía de reserva: ante un golpe letal el mob se guarda en su bola original en vez de morir (se gasta)"
 }

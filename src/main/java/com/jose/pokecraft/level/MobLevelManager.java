@@ -31,15 +31,20 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.SuspiciousStewEffects;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -255,11 +260,10 @@ public final class MobLevelManager {
     // ---------------------------------------------------------------------------------------------
 
     /**
-     * Efectos CON TEMPORIZADOR que da un ítem: los de una poción (normal, de salpicadura, persistente, flecha con
-     * efecto...), los de una comida (manzana dorada, estofado sospechoso...) y los del estofado sospechoso. Los
-     * instantáneos (curación, daño, saturación) no cuentan. Lista vacía = el ítem no vale para el slot de poción.
+     * Efectos CON TEMPORIZADOR que declara un ítem en sus componentes: pociones (normal, de salpicadura, persistente,
+     * flecha con efecto...), comidas con efectos y estofado sospechoso. Los instantáneos no cuentan.
      */
-    public static List<MobEffectInstance> timedEffectsOf(ItemStack stack) {
+    public static List<MobEffectInstance> componentEffects(ItemStack stack) {
         List<MobEffectInstance> result = new ArrayList<>();
         if (stack.isEmpty()) return result;
 
@@ -282,9 +286,65 @@ public final class MobLevelManager {
         if (!effect.getEffect().value().isInstantenous()) list.add(effect);
     }
 
-    /** ¿El ítem da al menos un efecto con temporizador? (condición para colocarlo en el slot de poción). */
-    public static boolean hasTimedEffect(ItemStack stack) {
-        return !timedEffectsOf(stack).isEmpty();
+    private static boolean isDrinkOrEat(ItemStack stack) {
+        UseAnim animation = stack.getUseAnimation();
+        return animation == UseAnim.DRINK || animation == UseAnim.EAT;
+    }
+
+    /** Resultados ya calculados por ítem+componentes (solo servidor; se vacía si crece demasiado). */
+    private static final Map<Integer, List<MobEffectInstance>> RESOLVED = new HashMap<>();
+
+    /**
+     * Efectos con temporizador de CUALQUIER ítem comestible o bebible, sea de vanilla o de un mod, sin conocer ningún
+     * mod: primero los componentes; si no declaran nada, se CONSUME una copia del ítem sobre una entidad de usar y
+     * tirar (un cerdo fuera del mundo y, si no funciona, el jugador falso de NeoForge) y se leen los efectos que le
+     * quedan. Solo en el servidor; el cliente nunca llama a código de consumo.
+     */
+    public static List<MobEffectInstance> resolveEffects(ItemStack stack, Level level) {
+        List<MobEffectInstance> direct = componentEffects(stack);
+        if (!direct.isEmpty() || stack.isEmpty() || !(level instanceof ServerLevel server) || !isDrinkOrEat(stack)) {
+            return direct;
+        }
+        ItemStack one = stack.copyWithCount(1);
+        int key = ItemStack.hashItemAndComponents(one);
+        List<MobEffectInstance> cached = RESOLVED.get(key);
+        if (cached != null) return cached;
+
+        List<MobEffectInstance> found = consumeOn(one, server, EntityType.PIG.create(server));
+        if (found.isEmpty()) {
+            FakePlayer fake = FakePlayerFactory.getMinecraft(server);
+            found = consumeOn(one, server, fake);
+        }
+        if (RESOLVED.size() > 512) RESOLVED.clear();
+        RESOLVED.put(key, found);
+        return found;
+    }
+
+    private static List<MobEffectInstance> consumeOn(ItemStack stack, ServerLevel level, @Nullable LivingEntity user) {
+        List<MobEffectInstance> out = new ArrayList<>();
+        if (user == null) return out;
+        try {
+            user.removeAllEffects();
+            stack.copy().finishUsingItem(level, user);
+            for (MobEffectInstance effect : user.getActiveEffects()) addTimed(out, new MobEffectInstance(effect));
+        } catch (Exception | LinkageError ignored) {
+            // el consumo de algún mod falló con una entidad ajena: el ítem simplemente no se admite
+        } finally {
+            user.removeAllEffects();
+        }
+        return out;
+    }
+
+    /**
+     * ¿Se puede colocar en el slot de poción? El servidor decide con {@link #resolveEffects}; el cliente solo hace una
+     * comprobación orientativa (componentes o ítem comestible/bebible) y el servidor corrige si no coincide.
+     */
+    public static boolean canHoldEffects(ItemStack stack, Level level) {
+        if (stack.isEmpty()) return false;
+        if (level.isClientSide) {
+            return !componentEffects(stack).isEmpty() || isDrinkOrEat(stack);
+        }
+        return !resolveEffects(stack, level).isEmpty();
     }
 
     /**
@@ -303,7 +363,7 @@ public final class MobLevelManager {
      */
     private static void applyPotionEffects(Mob mob, MobLevelData data) {
         if (!data.isUnlocked(MobSlot.POTION)) return;
-        for (MobEffectInstance effect : timedEffectsOf(data.potion)) {
+        for (MobEffectInstance effect : data.effects()) {
             mob.addEffect(new MobEffectInstance(effect.getEffect(), POTION_REFRESH_DURATION,
                     effect.getAmplifier(), false, true, true));
         }
@@ -323,10 +383,12 @@ public final class MobLevelManager {
      */
     public static void beginPickupGate(Mob mob) {
         if (!mob.canPickUpLoot() || !mob.isAlive()) return;
-        List<ItemEntity> items = mob.level().getEntitiesOfClass(ItemEntity.class, mob.getBoundingBox().inflate(1.0D, 0.0D, 1.0D));
+        List<ItemEntity> items = mob.level().getEntitiesOfClass(ItemEntity.class, mob.getBoundingBox().inflate(2.0D, 1.0D, 2.0D));
         for (ItemEntity item : items) {
             ItemStack stack = item.getItem();
-            if (item.isRemoved() || stack.isEmpty() || item.hasPickUpDelay()) continue;
+            // Caja más ancha que el alcance vanilla (el mob se mueve antes de recoger) y sin mirar el retardo de
+            // recogida (puede acabar entre esta comprobación y la recogida).
+            if (item.isRemoved() || stack.isEmpty()) continue;
             if (!mob.getItemBySlot(mob.getEquipmentSlotForItem(stack)).isEmpty()) {
                 mob.setCanPickUpLoot(false);
                 mob.getPersistentData().putBoolean(LOOT_GATE_KEY, true);

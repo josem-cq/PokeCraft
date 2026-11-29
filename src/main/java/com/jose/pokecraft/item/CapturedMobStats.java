@@ -394,7 +394,7 @@ public final class CapturedMobStats {
 
         MobLevelData data = MobLevelData.read(MobLevelManager.persistentOf(entityTag), registries);
         if (data.isUnlocked(MobSlot.POTION)) {
-            for (MobEffectInstance effect : MobLevelManager.timedEffectsOf(data.potion)) {
+            for (MobEffectInstance effect : data.effects()) {
                 result.merge(effect.getEffect(), effect.getAmplifier(), Math::max);
             }
         }

@@ -30,6 +30,7 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.function.BiPredicate;
 
 /**
@@ -197,7 +198,10 @@ public class TrainingTableMenu extends AbstractContainerMenu {
                 if (!d.isUnlocked(type)) continue; // un slot bloqueado nunca toca el equipo que el mob ya tuviera
                 ItemStack stack = gear.getItem(type.ordinal()).copy();
                 switch (type) {
-                    case POTION -> d.potion = stack;
+                    case POTION -> {
+                        d.potion = stack;
+                        d.potionEffects = new ArrayList<>(MobLevelManager.resolveEffects(stack, level));
+                    }
                     case RESERVE_BALL -> d.reserve = stack;
                     default -> MobLevelManager.setEquipment(entity, type, stack, registries);
                 }
@@ -353,7 +357,7 @@ public class TrainingTableMenu extends AbstractContainerMenu {
 
         @Override
         public boolean mayPlace(ItemStack stack) {
-            return !isLocked() && type.isValid(stack);
+            return !isLocked() && type.isValid(stack, menu.level);
         }
 
         @Override

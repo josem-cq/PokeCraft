@@ -4,6 +4,7 @@ import com.jose.pokecraft.PokeCraftMod;
 import com.jose.pokecraft.ai.MobOrderManager;
 import com.jose.pokecraft.item.XpTreatItem;
 import com.jose.pokecraft.level.MobLevelData;
+import com.jose.pokecraft.level.MobGearGuard;
 import com.jose.pokecraft.level.MobLevelManager;
 import com.jose.pokecraft.pokedex.CaptureRules;
 import com.jose.pokecraft.pokedex.MobStrengthManager;
@@ -76,6 +77,9 @@ public class MobLevelEvents {
     public static void onEntityTick(EntityTickEvent.Post event) {
         if (event.getEntity() instanceof Mob gated && !gated.level().isClientSide()) {
             MobLevelManager.endPickupGate(gated);
+            if (MobOrderManager.isFriendly(gated)) {
+                MobGearGuard.tick(gated);
+            }
         }
         if (event.getEntity() instanceof Mob mob && mob.tickCount % 40 == 0
                 && !mob.level().isClientSide() && MobOrderManager.isFriendly(mob)) {

@@ -2,9 +2,14 @@ package com.jose.pokecraft.level;
 
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Progreso de nivel de UN mob aliado. Vive en los datos persistentes de la entidad (Entity#getPersistentData), que
@@ -25,6 +30,7 @@ public final class MobLevelData {
     public static final String KEY_UNLOCKED = "PokeCraftUnlockedSlots";
     public static final String KEY_POTION = "PokeCraftPotionSlot";
     public static final String KEY_RESERVE = "PokeCraftReserveSlot";
+    public static final String KEY_POTION_EFFECTS = "PokeCraftPotionEffects";
 
     public int level = 1;
     /** XP acumulada dentro de la barra actual (siempre menor que la XP por nivel). */
@@ -33,6 +39,12 @@ public final class MobLevelData {
     public int available = 0;
     public int unlockedMask = 0;
     public ItemStack potion = ItemStack.EMPTY;
+    /**
+     * Efectos que da el ítem del slot de poción, resueltos por el SERVIDOR al colocarlo y guardados aquí para que el
+     * cliente (tooltips, mesa) y el mob vivo vean exactamente los mismos, también con ítems de mods cuyos efectos solo
+     * se conocen ejecutando su código de consumo (algo que el cliente no puede hacer).
+     */
+    public List<MobEffectInstance> potionEffects = new ArrayList<>();
     public ItemStack reserve = ItemStack.EMPTY;
 
     /** Lee los datos de un compuesto persistente. Sin registros (null) no se interpretan los ítems de los slots. */
@@ -47,6 +59,13 @@ public final class MobLevelData {
         if (registries != null) {
             data.potion = readStack(persistent, KEY_POTION, registries);
             data.reserve = readStack(persistent, KEY_RESERVE, registries);
+        }
+        if (persistent.contains(KEY_POTION_EFFECTS, Tag.TAG_LIST)) {
+            ListTag list = persistent.getList(KEY_POTION_EFFECTS, Tag.TAG_COMPOUND);
+            for (int i = 0; i < list.size(); i++) {
+                MobEffectInstance effect = MobEffectInstance.load(list.getCompound(i));
+                if (effect != null) data.potionEffects.add(effect);
+            }
         }
         return data;
     }
@@ -65,6 +84,22 @@ public final class MobLevelData {
             writeStack(persistent, KEY_POTION, potion, registries);
             writeStack(persistent, KEY_RESERVE, reserve, registries);
         }
+        if (potion.isEmpty() || potionEffects.isEmpty()) {
+            persistent.remove(KEY_POTION_EFFECTS);
+        } else {
+            ListTag list = new ListTag();
+            for (MobEffectInstance effect : potionEffects) list.add(effect.save());
+            persistent.put(KEY_POTION_EFFECTS, list);
+        }
+    }
+
+    /**
+     * Efectos con temporizador del slot de poción: los guardados al colocar el ítem o, en datos anteriores, los que se
+     * deducen de sus componentes.
+     */
+    public List<MobEffectInstance> effects() {
+        if (potion.isEmpty()) return List.of();
+        return potionEffects.isEmpty() ? MobLevelManager.componentEffects(potion) : potionEffects;
     }
 
     private static void writeStack(CompoundTag persistent, String key, ItemStack stack, HolderLookup.Provider registries) {

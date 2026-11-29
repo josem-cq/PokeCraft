@@ -9,6 +9,7 @@ import net.minecraft.world.item.Equipable;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.PotionItem;
+import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -71,7 +72,7 @@ public enum MobSlot {
         return Component.translatable("pokecraft.slot." + hintKey + ".hint");
     }
 
-    public boolean isValid(ItemStack stack) {
+    public boolean isValid(ItemStack stack, @Nullable Level level) {
         if (stack.isEmpty()) return false;
         return switch (this) {
             case HEAD, CHEST, LEGS, FEET -> stack.getItem() instanceof Equipable equipable && equipable.getEquipmentSlot() == equipment;
@@ -79,7 +80,7 @@ public enum MobSlot {
                     && !(stack.getItem() instanceof PokeballItem) && !(stack.getItem() instanceof ArmorItem)
                     && !stack.is(Items.ELYTRA) && !stack.is(Items.FIREWORK_ROCKET);
             case OFF_HAND -> stack.is(Items.TOTEM_OF_UNDYING) || stack.getItem() instanceof ArrowItem || stack.is(Items.FIREWORK_ROCKET);
-            case POTION -> MobLevelManager.hasTimedEffect(stack);
+            case POTION -> level != null && MobLevelManager.canHoldEffects(stack, level);
             case RESERVE_BALL -> stack.getItem() instanceof PokeballItem && !MobLevelManager.hasCapturedMob(stack);
         };
     }
