@@ -4,7 +4,6 @@ import com.jose.pokecraft.PokeCraftMod;
 import com.jose.pokecraft.network.CancelDirectAttackPayload;
 import com.jose.pokecraft.network.DirectAttackRequestPayload;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Items;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -16,7 +15,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public class ClientForgeEvents {
  
     /**
-     * Clic izquierdo al aire con el palo en la mano principal (el servidor no recibe ningún evento):
+     * Clic izquierdo al aire con el bastón en la mano principal (el servidor no recibe ningún evento):
      *  - Con Shift: cancela el ataque directo.
      *  - Sin Shift: pide un ataque directo a lo que haya en la mira, hasta 256 bloques (lo resuelve el servidor).
      * Si el clic golpea una entidad al alcance normal, este evento no se dispara y lo atiende AttackEntityEvent.
@@ -24,7 +23,7 @@ public class ClientForgeEvents {
     @SubscribeEvent
     public static void onLeftClickEmpty(PlayerInteractEvent.LeftClickEmpty event) {
         Player player = event.getEntity();
-        if (!player.getMainHandItem().is(Items.STICK)) return;
+        if (!player.getMainHandItem().is(PokeCraftMod.TRAINING_STAFF.get())) return;
  
         if (player.isShiftKeyDown()) {
             PacketDistributor.sendToServer(CancelDirectAttackPayload.INSTANCE);
@@ -34,7 +33,7 @@ public class ClientForgeEvents {
     }
  
     /**
-     * Clic izquierdo con el palo apuntando a un bloque cercano: el rayo del servidor decide si hay una entidad
+     * Clic izquierdo con el bastón apuntando a un bloque cercano: el rayo del servidor decide si hay una entidad
      * visible antes de ese bloque (el bloque la tapa si está delante). Con Shift ya lo cancela el servidor.
      * LeftClickBlock también se publica en el hilo del servidor integrado, por eso se filtra por lado cliente.
      */
@@ -44,7 +43,7 @@ public class ClientForgeEvents {
         if (event.getAction() != PlayerInteractEvent.LeftClickBlock.Action.START) return;
  
         Player player = event.getEntity();
-        if (player.isShiftKeyDown() || !player.getMainHandItem().is(Items.STICK)) return;
+        if (player.isShiftKeyDown() || !player.getMainHandItem().is(PokeCraftMod.TRAINING_STAFF.get())) return;
         PacketDistributor.sendToServer(DirectAttackRequestPayload.INSTANCE);
     }
 }

@@ -91,22 +91,22 @@ public class ModEventHandlers {
     }
 
     // ---------------------------------------------------------------------------------------------
-    // Órdenes con el palo en la mano principal
+    // Órdenes con el bastón en la mano principal
     // ---------------------------------------------------------------------------------------------
 
     /**
-     * Clic izquierdo con el palo en la mano principal:
+     * Clic izquierdo con el bastón en la mano principal:
      *  - Con Shift: cancela el ataque directo (el golpe vanilla no se toca).
      *  - Sobre un aliado propio en modo Quieto: no se alterna nada; el golpe vanilla funciona como daño normal.
      *  - Sobre un aliado propio en cualquier otro modo: alterna su estado PVP/PVE (se guarda en sus datos
      *    persistentes y viaja con la bola / el tarro) y se cancela el golpe.
      *  - Sobre cualquier otra entidad: ataque directo de todos los aliados (el golpe vanilla se ejecuta igual).
-     * (Con el palo en la mano secundaria no se hace nada: el ataque siempre usa la mano principal.)
+     * (Con el bastón en la mano secundaria no se hace nada: el ataque siempre usa la mano principal.)
      */
     @SubscribeEvent
     public static void onAttackEntity(AttackEntityEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
-        if (!player.getMainHandItem().is(Items.STICK)) return;
+        if (!player.getMainHandItem().is(PokeCraftMod.TRAINING_STAFF.get())) return;
 
         if (player.isShiftKeyDown()) {
             DirectAttackManager.cancelDirectAttack(player);
@@ -133,18 +133,18 @@ public class ModEventHandlers {
         DirectAttackManager.startDirectAttack(player, event.getTarget());
     }
 
-    /** Shift + clic izquierdo con el palo sobre un bloque: también cancela (no hace falta apuntar a una entidad). */
+    /** Shift + clic izquierdo con el bastón sobre un bloque: también cancela (no hace falta apuntar a una entidad). */
     @SubscribeEvent
     public static void onLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         if (event.getAction() != PlayerInteractEvent.LeftClickBlock.Action.START) return;
-        if (player.isShiftKeyDown() && player.getMainHandItem().is(Items.STICK)) {
+        if (player.isShiftKeyDown() && player.getMainHandItem().is(PokeCraftMod.TRAINING_STAFF.get())) {
             DirectAttackManager.cancelDirectAttack(player);
         }
     }
 
     /**
-     * Shift + clic derecho con el palo: "Todos quietos". RightClickItem se dispara una vez por mano; solo se
+     * Shift + clic derecho con el bastón: "Todos quietos". RightClickItem se dispara una vez por mano; solo se
      * procesa la principal. Se dispara tanto al aire como apuntando a un bloque o a una entidad (el cliente
      * pasa de la interacción a "usar objeto" cuando la interacción no se consume).
      */
@@ -152,7 +152,7 @@ public class ModEventHandlers {
     public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
         if (event.getHand() != InteractionHand.MAIN_HAND) return;
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
-        if (player.isShiftKeyDown() && player.getMainHandItem().is(Items.STICK)) {
+        if (player.isShiftKeyDown() && player.getMainHandItem().is(PokeCraftMod.TRAINING_STAFF.get())) {
             DirectAttackManager.stayAll(player);
         }
     }
@@ -183,7 +183,7 @@ public class ModEventHandlers {
             // Shift + palo en la mano principal es la orden "Todos quietos" (se resuelve en onRightClickItem, que el
             // cliente dispara a continuación porque aquí no se consume la interacción). Tiene prioridad sobre
             // recuperar al mob; para recuperarlo hay que agacharse con cualquier otro objeto o con la mano vacía.
-            if (player.isShiftKeyDown() && mainHand.is(Items.STICK)) return;
+            if (player.isShiftKeyDown() && mainHand.is(PokeCraftMod.TRAINING_STAFF.get())) return;
 
             // 1. RECUPERAR AL MOB: Solo si el jugador está agachado (Shift + Clic derecho)
             if (player.isShiftKeyDown()) {
@@ -211,15 +211,15 @@ public class ModEventHandlers {
             }
 
             // 2. DAR ÓRDENES TÁCTICAS CON EL PALO (Mano principal o secundaria)
-            boolean mainHasStick = mainHand.is(Items.STICK);
-            boolean offHasStick = offHand.is(Items.STICK);
+            boolean mainHasStick = mainHand.is(PokeCraftMod.TRAINING_STAFF.get());
+            boolean offHasStick = offHand.is(PokeCraftMod.TRAINING_STAFF.get());
 
             if (mainHasStick || offHasStick) {
                 // Vanilla envía UN paquete de interacción POR MANO por cada clic derecho (el cliente no
                 // consume la interacción, así que prueba main hand y luego off hand). Hay que cambiar de modo
-                // solo en el evento de la mano que realmente sostiene el palo; si no, un clic con el palo en la
+                // solo en el evento de la mano que realmente sostiene el bastón; si no, un clic con el bastón en la
                 // mano principal avanzaba el ciclo DOS veces y con 4 modos solo se veían 2 de ellos.
-                boolean handlesThisEvent = event.getItemStack().is(Items.STICK)
+                boolean handlesThisEvent = event.getItemStack().is(PokeCraftMod.TRAINING_STAFF.get())
                         && (event.getHand() == InteractionHand.MAIN_HAND || !mainHasStick);
 
                 if (!handlesThisEvent) {
@@ -341,7 +341,7 @@ public class ModEventHandlers {
 
     /**
      * Un mob en Modo Venganza no se puede guardar ni recibir órdenes: bloquea la recogida (Shift + clic derecho), el
-     * cambio de modo con el palo y el almacenamiento vanilla (cubo de agua en peces/ajolotes/renacuajos, correa).
+     * cambio de modo con el bastón y el almacenamiento vanilla (cubo de agua en peces/ajolotes/renacuajos, correa).
      * Prioridad alta y cancelando el evento, así el manejador normal de abajo ni siquiera se ejecuta.
      * Shift + palo (orden global "Todos quietos") no se bloquea: ese mob simplemente la ignora.
      */
@@ -351,12 +351,12 @@ public class ModEventHandlers {
         if (!(CaptureRules.resolveTarget(event.getTarget()) instanceof Mob mob) || !MobOrderManager.isVengeance(mob)) return;
         Player player = event.getEntity();
         boolean isOwner = player.getUUID().equals(MobOrderManager.getOwnerId(mob));
-        boolean holdsStick = player.getMainHandItem().is(Items.STICK) || player.getOffhandItem().is(Items.STICK);
+        boolean holdsStick = player.getMainHandItem().is(PokeCraftMod.TRAINING_STAFF.get()) || player.getOffhandItem().is(PokeCraftMod.TRAINING_STAFF.get());
 
         // Almacenamiento vanilla: peces, ajolotes y renacuajos se recogen con un cubo de agua.
         boolean storage = event.getItemStack().is(Items.WATER_BUCKET);
         boolean leash = event.getItemStack().is(Items.LEAD);
-        boolean ownerPickup = isOwner && player.isShiftKeyDown() && !player.getMainHandItem().is(Items.STICK);
+        boolean ownerPickup = isOwner && player.isShiftKeyDown() && !player.getMainHandItem().is(PokeCraftMod.TRAINING_STAFF.get());
         boolean ownerOrder = isOwner && !player.isShiftKeyDown() && holdsStick;
         if (!(storage || leash || ownerPickup || ownerOrder)) return;
 
@@ -369,7 +369,7 @@ public class ModEventHandlers {
     }
 
     // ---------------------------------------------------------------------------------------------
-    // Indicador de modo al apuntar con el palo
+    // Indicador de modo al apuntar con el bastón
     // ---------------------------------------------------------------------------------------------
 
     @SubscribeEvent

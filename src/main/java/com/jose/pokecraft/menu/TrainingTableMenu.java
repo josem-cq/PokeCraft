@@ -58,8 +58,15 @@ public class TrainingTableMenu extends AbstractContainerMenu {
     public static final int D_STEP = 5;
     private static final int D_COUNT = 6;
 
-    public static final int BALL_X = 10;
-    public static final int BALL_Y = 80;
+    /** Ancho de la interfaz; el slot de la bola y la barra de XP van centrados sobre él. */
+    public static final int GUI_WIDTH = 200;
+    /** Slot de la bola: centrado arriba. */
+    public static final int BALL_X = (GUI_WIDTH - 16) / 2;
+    public static final int BALL_Y = 18;
+    /** Esquina del inventario del jugador (centrado) y su fila de barra rápida. */
+    public static final int INV_X = (GUI_WIDTH - 162) / 2;
+    public static final int INV_Y = 158;
+    public static final int HOTBAR_Y = INV_Y + 58;
     private static final int INV_START = 9;
 
     /** Bola de ESTE jugador: es propia del menú (como la cuadrícula de crafteo) y vuelve a su inventario al cerrar. */
@@ -90,11 +97,11 @@ public class TrainingTableMenu extends AbstractContainerMenu {
         }
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(inventory, col + row * 9 + 9, 47 + col * 18, 146 + row * 18));
+                addSlot(new Slot(inventory, col + row * 9 + 9, INV_X + col * 18, INV_Y + row * 18));
             }
         }
         for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(inventory, col, 47 + col * 18, 204));
+            addSlot(new Slot(inventory, col, INV_X + col * 18, HOTBAR_Y));
         }
         addDataSlots(data);
 
@@ -109,11 +116,11 @@ public class TrainingTableMenu extends AbstractContainerMenu {
     // ---------------------------------------------------------------------------------------------
 
     public static int gearX(MobSlot type) {
-        return type.ordinal() < 4 ? 181 : 219;
+        return type.ordinal() < 4 ? 133 : 169;
     }
 
     public static int gearY(MobSlot type) {
-        return 48 + (type.ordinal() % 4) * 22;
+        return 54 + (type.ordinal() % 4) * 22;
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -342,6 +349,12 @@ public class TrainingTableMenu extends AbstractContainerMenu {
 
         public MobSlot type() {
             return type;
+        }
+
+        /** Sin una bola con mob dentro, los 8 slots del mob no se muestran ni se pueden usar. */
+        @Override
+        public boolean isActive() {
+            return menu.hasMob();
         }
 
         public boolean isLocked() {

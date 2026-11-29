@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": ["BRL", "QTA", "PPP"],
+  "key": {
+    "B": { "tag": "minecraft:buttons" },
+    "R": { "item": "minecraft:redstone" },
+    "L": { "item": "minecraft:lapis_lazuli" },
+    "Q": { "item": "minecraft:quartz" },
+    "A": { "item": "minecraft:amethyst_shard" },
+    "T": { "item": "minecraft:redstone_torch" },
+    "P": { "item": "minecraft:stone_slab" }
+  },
+  "result": { "id": "pokecraft:pocket_microcircuit", "count": 1 }
+}

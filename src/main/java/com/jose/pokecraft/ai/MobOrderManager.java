@@ -52,7 +52,7 @@ public final class MobOrderManager {
     public static final String KEY_PVP = "PokeCraftPvp";
     /** Última vez (gameTime) que el mob tuvo un objetivo de ataque válido. */
     public static final String KEY_LAST_COMBAT = "PokeCraftLastCombat";
-    /** UUID de la entidad marcada con el palo (ataque directo activo) y su nombre para los mensajes. */
+    /** UUID de la entidad marcada con el bastón (ataque directo activo) y su nombre para los mensajes. */
     public static final String KEY_DIRECT_TARGET = "PokeCraftDirectTarget";
     public static final String KEY_DIRECT_NAME = "PokeCraftDirectName";
     /** Modo Venganza activo (ver {@link VengeanceManager}). Es una bandera aparte, NO un valor de {@link MobOrder}. */
@@ -252,7 +252,7 @@ public final class MobOrderManager {
         List<Mob> mobs = new ArrayList<>(PENDING_REFRESH);
         PENDING_REFRESH.clear();
         for (Mob mob : mobs) {
-            if (mob.isAlive() && !mob.isRemoved()) {
+            if (mob.isAlive() && !mob.isRemoved() && isFriendly(mob)) {
                 apply(mob, getOrder(mob));
             }
         }
@@ -312,7 +312,7 @@ public final class MobOrderManager {
         if (isVengeance(mob)) {
             return target.getUUID().equals(getOwnerId(mob));
         }
-        // La víctima marcada con el palo siempre es válida, sea cual sea el modo (excepto Quieto, que ignora la orden).
+        // La víctima marcada con el bastón siempre es válida, sea cual sea el modo (excepto Quieto, que ignora la orden).
         // Un mob en PVE tampoco persigue a jugadores ni a aliados ajenos aunque estén marcados.
         UUID direct = getDirectTargetId(mob);
         if (direct != null && direct.equals(target.getUUID())) {
@@ -440,6 +440,53 @@ public final class MobOrderManager {
                 .filter(WrappedGoal::isRunning)
                 .toList()
                 .forEach(WrappedGoal::stop);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Volver a salvaje
+    // ---------------------------------------------------------------------------------------------
+
+    /** Datos persistentes que definen a un aliado (dueño, modo, PVP/PVE, ataque directo, venganza...). */
+    private static final String[] ALLY_KEYS = {
+            KEY_FRIENDLY, KEY_OWNER, KEY_ORDER, KEY_PVP, KEY_LAST_COMBAT, KEY_DIRECT_TARGET, KEY_DIRECT_NAME,
+            KEY_VENGEANCE, "PokeCraftOwnerHits", "PokeCraftOwnerHitsDay", "PokeCraftOwnerHitWindow"
+    };
+
+    /**
+     * Quita al mob todo lo de aliado: borra esos datos y devuelve a su selector de objetivos las metas nativas que
+     * se guardaron al hacerlo aliado, sin metas nuestras. Todo lo demás (nivel, XP, slots, equipo, atributos,
+     * persistencia/mobcap...) se conserva intacto.
+     */
+    public static void releaseToWild(Mob mob) {
+        if (mob.level().isClientSide) return;
+        PENDING_REFRESH.remove(mob);
+
+        stopRunningGoals(mob.goalSelector);
+        stopRunningGoals(mob.targetSelector);
+
+        NativeTargetStashGoal stash = null;
+        for (WrappedGoal wrapped : mob.goalSelector.getAvailableGoals()) {
+            if (wrapped.getGoal() instanceof NativeTargetStashGoal existing) {
+                stash = existing;
+                break;
+            }
+        }
+        mob.goalSelector.getAvailableGoals().removeIf(w -> w.getGoal() instanceof ManagedGoal
+                || w.getGoal() instanceof NativeTargetStashGoal);
+        mob.targetSelector.getAvailableGoals().clear();
+        if (stash != null) {
+            mob.targetSelector.getAvailableGoals().addAll(stash.getStashed());
+        }
+
+        dropTarget(mob);
+        mob.setLastHurtByMob(null);
+        mob.getNavigation().stop();
+        clearBrainWalkTarget(mob);
+
+        CompoundTag data = mob.getPersistentData();
+        for (String key : ALLY_KEYS) {
+            data.remove(key);
+        }
     }
 
     // ---------------------------------------------------------------------------------------------

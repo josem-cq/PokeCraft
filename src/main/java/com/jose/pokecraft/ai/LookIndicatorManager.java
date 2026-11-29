@@ -1,9 +1,9 @@
 package com.jose.pokecraft.ai;
 
+import com.jose.pokecraft.PokeCraftMod;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
@@ -15,12 +15,12 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Indicador de modo al apuntar con el palo (mano principal) a un aliado propio.
+ * Indicador de modo al apuntar con el bastón (mano principal) a un aliado propio.
  *
  * Se resuelve en el SERVIDOR porque el modo vive en el NBT persistente del mob, que no se sincroniza al cliente.
  * Muestra el modo y, debajo, el estado PVP/PVE (dos líneas independientes, ver {@link MobStatusDisplay}) como un
  * PULSO único: solo cuando la mirada pasa a posarse sobre una entidad distinta de la anterior. Mantener la mirada
- * fija no lo repite; apartarla (a otra entidad, al vacío, o guardar el palo) reinicia el estado, así que volver a
+ * fija no lo repite; apartarla (a otra entidad, al vacío, o guardar el bastón) reinicia el estado, así que volver a
  * mirar al mismo mob lo muestra otra vez.
  */
 public final class LookIndicatorManager {
@@ -36,7 +36,7 @@ public final class LookIndicatorManager {
     public static void tick(ServerPlayer player) {
         if (player.tickCount % CHECK_INTERVAL_TICKS != 0) return;
 
-        Mob looked = player.getMainHandItem().is(Items.STICK) ? findLookedAlly(player) : null;
+        Mob looked = player.getMainHandItem().is(PokeCraftMod.TRAINING_STAFF.get()) ? findLookedAlly(player) : null;
         UUID lookedId = looked == null ? null : looked.getUUID();
 
         // put() devuelve la entidad anterior; remove() también. Si no hay aliado enfocado se olvida el estado.

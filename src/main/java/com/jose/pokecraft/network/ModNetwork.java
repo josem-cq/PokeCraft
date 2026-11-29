@@ -9,7 +9,6 @@ import com.jose.pokecraft.pokedex.PokedexManager;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -80,7 +79,7 @@ public class ModNetwork {
             // Se revalida en el servidor: palo en la mano principal y sin Shift (con Shift es "cancelar").
             if (context.player() instanceof ServerPlayer player
                     && !player.isShiftKeyDown()
-                    && player.getMainHandItem().is(Items.STICK)) {
+                    && player.getMainHandItem().is(PokeCraftMod.TRAINING_STAFF.get())) {
                 DirectAttackManager.startDirectAttackFromLook(player);
             }
         });
@@ -91,7 +90,7 @@ public class ModNetwork {
             // Se revalida en el servidor: nunca se confía solo en lo que dice el cliente.
             if (context.player() instanceof ServerPlayer player
                     && player.isShiftKeyDown()
-                    && player.getMainHandItem().is(Items.STICK)) {
+                    && player.getMainHandItem().is(PokeCraftMod.TRAINING_STAFF.get())) {
                 DirectAttackManager.cancelDirectAttack(player);
             }
         });

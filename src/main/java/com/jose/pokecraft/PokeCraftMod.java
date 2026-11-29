@@ -62,6 +62,11 @@ public class PokeCraftMod {
         BlockEntityType.Builder.of(com.jose.pokecraft.block.MobJarBlockEntity::new, MOB_JAR_BLOCK.get()).build(null)
     );
  
+    // Bastón de Entrenamiento (herramienta de órdenes: sustituye al palo vanilla), Micro Circuito y liberación a salvaje.
+    public static final DeferredHolder<Item, Item> TRAINING_STAFF = ITEMS.register("training_staff", () -> new com.jose.pokecraft.item.TrainingStaffItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredHolder<Item, Item> POCKET_MICROCIRCUIT = ITEMS.register("pocket_microcircuit", () -> new com.jose.pokecraft.item.PocketMicrocircuitItem(new Item.Properties()));
+    public static final DeferredHolder<Item, Item> WILD_RELEASE = ITEMS.register("wild_release", () -> new com.jose.pokecraft.item.WildReleaseItem(new Item.Properties().stacksTo(16)));
+
     // Mesa de Entrenamiento: gestión de nivel, slots de equipo y estadísticas del mob guardado en una bola.
     public static final DeferredHolder<Block, Block> TRAINING_TABLE_BLOCK = BLOCKS.register("training_table", () -> new com.jose.pokecraft.block.TrainingTableBlock(
         BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_RED).strength(2.5F).sound(SoundType.WOOD)
@@ -87,6 +92,9 @@ public class PokeCraftMod {
                 output.accept(MOB_JAR_ITEM.get());
                 output.accept(TRAINING_TABLE_ITEM.get());
                 output.accept(XP_TREAT.get());
+                output.accept(TRAINING_STAFF.get());
+                output.accept(POCKET_MICROCIRCUIT.get());
+                output.accept(WILD_RELEASE.get());
             })
             .build()
     );

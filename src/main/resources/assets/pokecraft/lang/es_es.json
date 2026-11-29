@@ -133,5 +133,22 @@
   "pokecraft.slot.potion.hint": "Pociones y cualquier ítem comestible o bebible que dé efectos con duración (no instantáneos): se suman a los efectos del mob mientras esté activo",
   "pokecraft.slot.reserve_ball.hint": "Bola vacía de reserva: ante un golpe letal el mob se guarda en su bola original en vez de morir (se gasta)",
   "message.pokecraft.level_up": "[%1$s] subió a nivel %2$d",
-  "message.pokecraft.level_up_unlocks": "Slots por desbloquear: %1$d"
+  "message.pokecraft.level_up_unlocks": "Slots por desbloquear: %1$d",
+  "item.pokecraft.training_staff": "Bastón de Entrenamiento",
+  "tooltip.pokecraft.training_staff.title": "Controles:",
+  "tooltip.pokecraft.training_staff.1": "Clic derecho a un aliado: cambia su modo (seguir, quieto, defender…)",
+  "tooltip.pokecraft.training_staff.2": "Clic izquierdo a un aliado propio: alterna PVP / PVE",
+  "tooltip.pokecraft.training_staff.3": "Clic izquierdo a otra entidad: ataque directo de tus aliados (hasta 256 bloques)",
+  "tooltip.pokecraft.training_staff.4": "Shift + clic izquierdo: cancela el ataque directo",
+  "tooltip.pokecraft.training_staff.5": "Shift + clic derecho: todos tus aliados se quedan quietos",
+  "tooltip.pokecraft.training_staff.6": "Mirar a un aliado muestra su modo y su estado PVP / PVE",
+  "item.pokecraft.pocket_microcircuit": "Micro Circuito Integrado de Bolsillo",
+  "tooltip.pokecraft.pocket_microcircuit": "Componente electrónico miniaturizado para fabricar Poké Balls y otros objetos.",
+  "item.pokecraft.wild_release": "Inhibidor de Vínculo",
+  "tooltip.pokecraft.wild_release.1": "Clic derecho sobre uno de tus aliados:",
+  "tooltip.pokecraft.wild_release.2": "lo devuelve a estado salvaje conservando nivel, equipo y estadísticas.",
+  "tooltip.pokecraft.wild_release.3": "Durante 24 horas del juego no atacará a su anterior dueño.",
+  "tooltip.pokecraft.wild_release.4": "Se consume al usarlo; cualquiera podrá recapturarlo.",
+  "message.pokecraft.wild_release.invalid": "Solo puede usarse sobre un aliado tuyo",
+  "message.pokecraft.wild_release.done": "%1$s vuelve a ser salvaje"
 }

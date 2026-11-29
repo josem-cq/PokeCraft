@@ -37,9 +37,10 @@ import java.util.Optional;
 /**
  * Pantalla de la Mesa de Entrenamiento, con el aspecto de las interfaces vanilla (paneles biselados dibujados en
  * código, sin texturas propias):
- *  - arriba: título, "Nivel X / 100", barra de XP del nivel actual, niveles disponibles y botón +;
- *  - izquierda: slot de la bola con mob; centro: panel con nombre, tag, salud, defensa y ataque;
- *  - derecha: 2 columnas x 4 filas (armadura | mano principal, mano secundaria, poción, bola de reserva);
+ *  - sin bola con mob: solo el título, el slot de la bola (centrado arriba) y el inventario del jugador;
+ *  - con mob: título y "Nivel X / 8" arriba, slot de la bola centrado, barra de XP centrada justo debajo y, bajo la
+ *    barra, el panel con nombre, tag, salud, defensa y ataque (izquierda) y los 8 slots en 2 columnas x 4 filas
+ *    (armadura | mano principal, mano secundaria, poción, bola de reserva) a la derecha;
  *  - los slots bloqueados llevan un candado; si hay desbloqueos pendientes se resaltan en verde y un clic los abre.
  */
 public class TrainingTableScreen extends AbstractContainerScreen<TrainingTableMenu> {
@@ -50,27 +51,28 @@ public class TrainingTableScreen extends AbstractContainerScreen<TrainingTableMe
     // Barra de experiencia con los sprites vanilla del HUD del jugador (182 x 5).
     private static final ResourceLocation XP_BG = ResourceLocation.withDefaultNamespace("hud/experience_bar_background");
     private static final ResourceLocation XP_FG = ResourceLocation.withDefaultNamespace("hud/experience_bar_progress");
-    private static final int BAR_X = 8;
-    private static final int BAR_Y = 19;
+    private static final int BAR_X = (TrainingTableMenu.GUI_WIDTH - 182) / 2;
+    private static final int BAR_Y = 40;
     private static final int BAR_W = 182;
     private static final int BAR_H = 5;
 
     /** Iconos "fantasma" en gris de cada slot vacío: se generan una vez a partir de las texturas reales de los ítems. */
     private record Ghost(ResourceLocation texture, int width, int height) {}
     private static final Map<String, Ghost> GHOSTS = new HashMap<>();
-    private static final int INFO_X = 34;
-    private static final int INFO_Y = 44;
-    private static final int INFO_W = 126;
+    // Panel de detalles bajo la barra (a su izquierda; los 8 slots del mob quedan a su derecha).
+    private static final int INFO_X = BAR_X;
+    private static final int INFO_Y = 52;
+    private static final int INFO_W = 112;
     private static final int INFO_H = 88;
 
     public TrainingTableScreen(TrainingTableMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
-        this.imageWidth = 256;
-        this.imageHeight = 228;
+        this.imageWidth = TrainingTableMenu.GUI_WIDTH;
+        this.imageHeight = 238;
         this.titleLabelX = 8;
         this.titleLabelY = 6;
-        this.inventoryLabelX = 47;
-        this.inventoryLabelY = 134;
+        this.inventoryLabelX = TrainingTableMenu.INV_X;
+        this.inventoryLabelY = TrainingTableMenu.INV_Y - 12;
     }
 
     private void sendButton(int id) {
@@ -94,13 +96,13 @@ public class TrainingTableScreen extends AbstractContainerScreen<TrainingTableMe
         int x = leftPos;
         int y = topPos;
         raised(g, x, y, imageWidth, imageHeight, PANEL_FILL);
-
-        // Barra de experiencia (estilo HUD vanilla) con una división cada vez que "cabe" la XP de matar a un mob tan
-        // fuerte como el propio mob (ver TrainingTableMenu.D_STEP).
-        int bx = x + BAR_X;
-        int by = y + BAR_Y;
-        g.blitSprite(XP_BG, bx, by, BAR_W, BAR_H);
-        if (menu.hasMob()) {
+        boolean hasMob = menu.hasMob();
+        if (hasMob) {
+            // Barra de experiencia (estilo HUD vanilla) centrada bajo la bola, con una división cada vez que "cabe" la XP
+            // de matar a un mob tan fuerte como el propio mob (ver TrainingTableMenu.D_STEP).
+            int bx = x + BAR_X;
+            int by = y + BAR_Y;
+            g.blitSprite(XP_BG, bx, by, BAR_W, BAR_H);
             int fill = BAR_W * menu.getData(TrainingTableMenu.D_PROGRESS) / 1000;
             if (fill > 0) {
                 g.blitSprite(XP_FG, BAR_W, BAR_H, 0, 0, bx, by, fill, BAR_H);
@@ -112,18 +114,20 @@ public class TrainingTableScreen extends AbstractContainerScreen<TrainingTableMe
                     g.fill(px, by, px + 1, by + BAR_H, 0xB0000000);
                 }
             }
+
+            // Panel de detalles
+            inset(g, x + INFO_X, y + INFO_Y, INFO_W, INFO_H, 0xFF2B2B2B);
+            drawDetails(g, x + INFO_X + 6, y + INFO_Y + 6);
         }
 
-        // Panel de detalles
-        inset(g, x + INFO_X, y + INFO_Y, INFO_W, INFO_H, 0xFF2B2B2B);
-        drawDetails(g, x + INFO_X + 6, y + INFO_Y + 6);
-
-        // Huecos de todos los slots y, en los vacíos (también los bloqueados), el icono del ítem que admiten en gris.
+        // Huecos de los slots (los del mob solo con un mob dentro) y, en los vacíos (también los bloqueados), el icono
+        // del ítem que admiten en gris.
         for (Slot slot : menu.slots) {
+            if (!slot.isActive()) continue;
             inset(g, x + slot.x - 1, y + slot.y - 1, 18, 18, SLOT_FILL);
         }
         for (Slot slot : menu.slots) {
-            if (slot.hasItem()) continue;
+            if (!slot.isActive() || slot.hasItem()) continue;
             Ghost ghost = null;
             if (slot.index == 0) {
                 ghost = ghostFor(null);
@@ -138,8 +142,6 @@ public class TrainingTableScreen extends AbstractContainerScreen<TrainingTableMe
                 g.setColor(1.0F, 1.0F, 1.0F, 1.0F);
             }
         }
-        g.drawString(font, Component.translatable("gui.pokecraft.training.ball_slot"),
-                x + TrainingTableMenu.BALL_X - 1, y + TrainingTableMenu.BALL_Y + 21, TEXT_DARK, false);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -219,10 +221,7 @@ public class TrainingTableScreen extends AbstractContainerScreen<TrainingTableMe
     private void drawDetails(GuiGraphics g, int px, int py) {
         ItemStack ball = menu.getSlot(0).getItem();
         CompoundTag entity = menu.hasMob() ? MobLevelManager.capturedEntityOf(ball) : null;
-        if (entity == null || minecraft == null || minecraft.level == null) {
-            g.drawWordWrap(font, Component.translatable("gui.pokecraft.training.no_mob"), px, py + 30, INFO_W - 12, 0xFFAAAAAA);
-            return;
-        }
+        if (entity == null || minecraft == null || minecraft.level == null) return;
 
         var registries = minecraft.level.registryAccess();
         EntityType<?> type = CapturedMobStats.getEntityType(entity);
