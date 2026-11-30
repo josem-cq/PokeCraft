@@ -12,6 +12,8 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
@@ -365,7 +367,33 @@ public final class MobLevelManager {
     /** Duración que se da a un efecto "infinito" de un ítem (no se admiten efectos eternos). */
     private static final int INFINITE_EFFECT_TICKS = 3600;
 
+    /** El cooldown dura 2,5 veces la duración de la poción (5/2, en enteros para no perder precisión con long). */
+    private static final long COOLDOWN_FACTOR_NUM = 5L;
+    private static final long COOLDOWN_FACTOR_DEN = 2L;
+
     public enum PotionUse { OK, NO_POTION, COOLDOWN }
+
+    /**
+     * Nombres de los efectos del ítem del slot para los mensajes: "Velocidad II, Fuerza" (con el nivel si no es el
+     * primero y existe su traducción vanilla "potion.potency.N"). Sin repetir y en el idioma de cada jugador.
+     */
+    public static Component effectsText(MobLevelData data) {
+        MutableComponent text = Component.empty();
+        List<String> seen = new ArrayList<>();
+        for (MobEffectInstance effect : data.effects()) {
+            MutableComponent name = effect.getEffect().value().getDisplayName().copy();
+            int amplifier = effect.getAmplifier();
+            if (amplifier >= 1 && amplifier <= 4) {
+                name.append(" ").append(Component.translatable("potion.potency." + amplifier));
+            }
+            String key = name.getString();
+            if (seen.contains(key)) continue;
+            if (!seen.isEmpty()) text.append(", ");
+            seen.add(key);
+            text.append(name);
+        }
+        return text;
+    }
 
     private static int effectTicks(MobEffectInstance effect) {
         return effect.isInfiniteDuration() ? INFINITE_EFFECT_TICKS : Math.max(1, effect.getDuration());
@@ -402,9 +430,9 @@ public final class MobLevelManager {
     /**
      * El dueño activa la poción del slot (el ítem NO se gasta). Cada efecto se aplica una vez con la duración que
      * indica el ítem, SUMADO a lo que el mob ya tenga (nunca se quita ni se sustituye nada; si ya existe el mismo
-     * efecto, el motor conserva el más fuerte), con partículas visibles. Después empieza un cooldown de 2 veces la
+     * efecto, el motor conserva el más fuerte), con partículas visibles. Después empieza un cooldown de 2,5 veces la
      * duración del efecto más largo, contado desde la activación y que NO se pierde al quitar o cambiar el ítem: solo
-     * al terminar puede activarse otra poción, y su cooldown será el doble de SU duración.
+     * al terminar puede activarse otra poción, y su cooldown será 2,5 veces SU duración.
      */
     public static PotionUse activatePotion(Mob mob) {
         MobLevelData data = readLive(mob);
@@ -416,7 +444,7 @@ public final class MobLevelManager {
             mob.addEffect(new MobEffectInstance(effect.getEffect(), effectTicks(effect), effect.getAmplifier(),
                     false, true, true));
         }
-        mob.getPersistentData().putInt(KEY_POTION_COOLDOWN, (int) Math.min(Integer.MAX_VALUE, 2L * duration));
+        mob.getPersistentData().putInt(KEY_POTION_COOLDOWN, (int) Math.min(Integer.MAX_VALUE, duration * COOLDOWN_FACTOR_NUM / COOLDOWN_FACTOR_DEN));
         return PotionUse.OK;
     }
 

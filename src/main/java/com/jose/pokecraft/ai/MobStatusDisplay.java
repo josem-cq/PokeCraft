@@ -1,5 +1,6 @@
 package com.jose.pokecraft.ai;
 
+import com.jose.pokecraft.level.MobLevelData;
 import com.jose.pokecraft.level.MobLevelManager;
 import com.jose.pokecraft.network.ModeStatusPayload;
 import com.jose.pokecraft.pokedex.MobStrengthManager;
@@ -48,19 +49,21 @@ public final class MobStatusDisplay {
     }
 
     /**
-     * Tercera línea: con una poción utilizable en el slot, "Botón central: aplicar efecto a [X] (duración)" o, si está
-     * en cooldown, "Poción de [X] en cooldown (tiempo restante)". Vacía si no hay poción (o el mob está en Venganza).
+     * Tercera línea: con una poción utilizable en el slot, "Botón central: aplicar efecto [efecto] a [X] (duración)" o,
+     * si está en cooldown, "Poción de [X] en cooldown: [efecto] disponible en [tiempo]". Vacía si no hay poción (o el mob está en Venganza).
      */
     private static Component potionLine(Mob mob) {
         if (MobOrderManager.isVengeance(mob)) return Component.empty();
-        int duration = MobLevelManager.potionDuration(MobLevelManager.readLive(mob));
+        MobLevelData data = MobLevelManager.readLive(mob);
+        int duration = MobLevelManager.potionDuration(data);
         if (duration <= 0) return Component.empty();
+        Component effects = MobLevelManager.effectsText(data);
         int left = MobLevelManager.potionCooldownLeft(mob);
         if (left > 0) {
-            return Component.translatable("message.pokecraft.potion.line_cooldown", name(mob),
+            return Component.translatable("message.pokecraft.potion.line_cooldown", effects, name(mob),
                     MobLevelManager.formatTicks(left)).withStyle(ChatFormatting.RED);
         }
-        return Component.translatable("message.pokecraft.potion.line_ready", name(mob),
+        return Component.translatable("message.pokecraft.potion.line_ready", effects, name(mob),
                 MobLevelManager.formatTicks(duration)).withStyle(ChatFormatting.AQUA);
     }
 

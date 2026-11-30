@@ -113,7 +113,7 @@
   "pokecraft.slot.armor.hint": "Armor: adds defense and applies its enchantments",
   "pokecraft.slot.main_hand.hint": "Weapon, tool, block or totem (no potions, arrows, fireworks, balls or armor)",
   "pokecraft.slot.off_hand.hint": "Totem of Undying, arrows or firework rockets",
-  "pokecraft.slot.potion.hint": "Potions and any edible or drinkable item that gives timed (non-instant) effects. The item is not consumed: activate it with the middle mouse button while looking at the mob with the staff; the effect lasts as long as the item says, followed by a cooldown of twice that time",
+  "pokecraft.slot.potion.hint": "Potions and any edible or drinkable item that gives timed (non-instant) effects. The item is not consumed: activate it with the middle mouse button while looking at the mob with the staff; the effect lasts as long as the item says, followed by a cooldown of 2.5 times that time",
   "pokecraft.slot.reserve_ball.hint": "Empty reserve ball: on a lethal hit the mob is stored in its original ball instead of dying (it is used up)",
   "message.pokecraft.config_save_failed": "Could not save the entity configuration",
   "message.pokecraft.config_saved": "Entity configuration saved",
@@ -154,10 +154,11 @@
   "message.pokecraft.capture.other_ally": "%1$s is another player's ally and cannot be captured",
   "message.pokecraft.direct_attack.ignored": "%1$s is in creative or spectator mode: your allies ignore them",
   "tooltip.pokecraft.training_staff.7": "Middle mouse button while looking at an ally: applies its potion slot effect (up to 80 blocks)",
-  "message.pokecraft.potion.line_ready": "Middle button: apply effect to %1$s (%2$s)",
-  "message.pokecraft.potion.line_cooldown": "%1$s's potion is on cooldown (%2$s)",
-  "message.pokecraft.potion.applied": "%1$s receives its potion effect (%2$s)",
+  "message.pokecraft.potion.line_ready": "Middle button: apply effect %1$s to %2$s (%3$s)",
+  "message.pokecraft.potion.line_cooldown": "%2$s's potion on cooldown: %1$s available in %3$s",
+  "message.pokecraft.potion.applied": "%2$s receives the effect %1$s (%3$s)",
   "message.pokecraft.potion.none": "%1$s has no item with effects in its potion slot",
-  "message.pokecraft.potion.cooldown": "%1$s's potion is on cooldown (%2$s left)",
-  "message.pokecraft.potion.no_target": "Aim at one of your allies (up to %1$d blocks)"
+  "message.pokecraft.potion.cooldown": "%2$s's potion is on cooldown: %1$s available in %3$s",
+  "message.pokecraft.potion.no_target": "Aim at one of your allies (up to %1$d blocks)",
+  "message.pokecraft.potion.not_yours": "You cannot give orders to another player's ally"
 }

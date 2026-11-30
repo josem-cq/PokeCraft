@@ -58,6 +58,16 @@ public final class LookIndicatorManager {
      * devuelve si es un aliado capturado de este jugador. Que otra criatura se interponga tapa al aliado.
      */
     public static Mob findLookedAlly(ServerPlayer player) {
+        if (findLookedEntity(player) instanceof Mob mob
+                && MobOrderManager.isFriendly(mob)
+                && player.getUUID().equals(MobOrderManager.getOwnerId(mob))) {
+            return mob;
+        }
+        return null;
+    }
+
+    /** La entidad viva más cercana en la línea de mirada (hasta {@link #LOOK_RANGE}), sin atravesar bloques. */
+    public static LivingEntity findLookedEntity(ServerPlayer player) {
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getViewVector(1.0F);
         Vec3 end = eye.add(look.scale(LOOK_RANGE));
@@ -90,11 +100,6 @@ public final class LookIndicatorManager {
             }
         }
 
-        if (nearest instanceof Mob mob
-                && MobOrderManager.isFriendly(mob)
-                && player.getUUID().equals(MobOrderManager.getOwnerId(mob))) {
-            return mob;
-        }
-        return null;
+        return nearest;
     }
 }
