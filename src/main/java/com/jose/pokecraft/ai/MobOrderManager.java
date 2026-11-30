@@ -12,6 +12,8 @@ import com.jose.pokecraft.ai.goal.TargetGuardGoal;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.stats.Stats;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -23,6 +25,7 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.npc.WanderingTrader;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.entity.EntityTypeTest;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -55,6 +58,8 @@ public final class MobOrderManager {
     /** UUID de la entidad marcada con el bastón (ataque directo activo) y su nombre para los mensajes. */
     public static final String KEY_DIRECT_TARGET = "PokeCraftDirectTarget";
     public static final String KEY_DIRECT_NAME = "PokeCraftDirectName";
+    /** Muertes del jugador marcado (estadística vanilla) al empezar el ataque directo: si cambian, ese jugador murió. */
+    public static final String KEY_DIRECT_DEATHS = "PokeCraftDirectDeaths";
     /** Modo Venganza activo (ver {@link VengeanceManager}). Es una bandera aparte, NO un valor de {@link MobOrder}. */
     public static final String KEY_VENGEANCE = "PokeCraftVengeance";
     /** Clave con la que NeoForge guarda {@link Entity#getPersistentData()} dentro del NBT de una entidad guardada. */
@@ -218,6 +223,11 @@ public final class MobOrderManager {
         CompoundTag data = mob.getPersistentData();
         data.putUUID(KEY_DIRECT_TARGET, victim.getUUID());
         data.putString(KEY_DIRECT_NAME, victim.getName().getString());
+        if (victim instanceof ServerPlayer player) {
+            data.putInt(KEY_DIRECT_DEATHS, deathsOf(player));
+        } else {
+            data.remove(KEY_DIRECT_DEATHS);
+        }
         apply(mob, getOrder(mob));
     }
 
@@ -226,6 +236,12 @@ public final class MobOrderManager {
         CompoundTag data = mob.getPersistentData();
         data.remove(KEY_DIRECT_TARGET);
         data.remove(KEY_DIRECT_NAME);
+        data.remove(KEY_DIRECT_DEATHS);
+    }
+
+    /** Muertes totales del jugador (estadística vanilla: persiste entre reaparecer, reconectar y reinicios). */
+    private static int deathsOf(ServerPlayer player) {
+        return player.getStats().getValue(Stats.CUSTOM.get(Stats.DEATHS));
     }
 
     /** La víctima si sigue viva, cargada y en la misma dimensión; si no, null. */
@@ -234,7 +250,44 @@ public final class MobOrderManager {
         UUID id = getDirectTargetId(mob);
         if (id == null || !(mob.level() instanceof ServerLevel level)) return null;
         Entity found = level.getEntity(id);
-        return found instanceof LivingEntity living && living.isAlive() && !living.isRemoved() ? living : null;
+        if (!(found instanceof LivingEntity living) || !living.isAlive() || living.isRemoved()) return null;
+        // Un jugador que murió y reapareció tiene el mismo UUID: el ataque directo NO se reanuda (solo con una orden nueva).
+        CompoundTag data = mob.getPersistentData();
+        if (living instanceof ServerPlayer player && data.contains(KEY_DIRECT_DEATHS)
+                && deathsOf(player) != data.getInt(KEY_DIRECT_DEATHS)) {
+            return null;
+        }
+        return living;
+    }
+
+    /**
+     * Quien murió (o se guardó en su bola de reserva) deja de ser objetivo de los aliados: se les cancela el ataque
+     * directo sobre él y se les quita de objetivo. NO se llama con un tótem (ahí no hay muerte: el combate sigue).
+     * Los mobs en Modo Venganza quedan fuera: siguen a por su anterior dueño aunque muera. La reinstalación de la IA
+     * se aplaza al final del tick (la muerte puede ocurrir dentro del tick de las metas del propio atacante).
+     */
+    public static void clearTargetsOn(LivingEntity victim) {
+        if (!(victim.level() instanceof ServerLevel level)) return;
+        UUID id = victim.getUUID();
+        List<Mob> attackers = new ArrayList<>(level.getEntities(EntityTypeTest.forClass(Mob.class), mob -> mob != victim
+                && isFriendly(mob) && !isVengeance(mob)
+                && (id.equals(getDirectTargetId(mob)) || mob.getTarget() == victim)));
+        for (Mob mob : attackers) {
+            if (id.equals(getDirectTargetId(mob))) {
+                finishDirectAttack(mob);
+            }
+            if (mob.getTarget() == victim) {
+                dropTarget(mob);
+            }
+        }
+    }
+
+    /**
+     * Jugador en creativo o espectador: los aliados lo ignoran como objetivo (y el ataque directo/venganza sobre él se
+     * pausa) hasta que vuelva a supervivencia o aventura.
+     */
+    public static boolean isIgnoredPlayer(Entity entity) {
+        return entity instanceof Player player && (player.isCreative() || player.isSpectator());
     }
 
     /**
@@ -243,7 +296,7 @@ public final class MobOrderManager {
      */
     public static void finishDirectAttack(Mob mob) {
         clearDirectTarget(mob);
-        PENDING_REFRESH.add(mob);
+        if (!PENDING_REFRESH.contains(mob)) PENDING_REFRESH.add(mob);
     }
 
     /** Se llama en ServerTickEvent.Post. */
@@ -302,12 +355,14 @@ public final class MobOrderManager {
 
     /** Objetivo válido en general: ni él mismo, ni un aliado del dueño y, en PVE, ni jugadores ni aliados ajenos. */
     public static boolean isAllowedTarget(Mob mob, LivingEntity target) {
-        if (target == mob || !target.isAlive()) return false;
+        if (target == mob || !target.isAlive() || isIgnoredPlayer(target)) return false;
         if (isAlly(getOwnerId(mob), target)) return false;
         return pvpRuleAllows(mob, target);
     }
 
     public static boolean isTargetAllowed(Mob mob, LivingEntity target, MobOrder order) {
+        // Jugadores en creativo/espectador: ignorados siempre (también en Venganza, que solo se pausa).
+        if (isIgnoredPlayer(target)) return false;
         // Venganza: el dueño es el ÚNICO objetivo válido, sea cual sea el modo guardado (ignora PVP/PVE).
         if (isVengeance(mob)) {
             return target.getUUID().equals(getOwnerId(mob));
@@ -449,7 +504,7 @@ public final class MobOrderManager {
     /** Datos persistentes que definen a un aliado (dueño, modo, PVP/PVE, ataque directo, venganza...). */
     private static final String[] ALLY_KEYS = {
             KEY_FRIENDLY, KEY_OWNER, KEY_ORDER, KEY_PVP, KEY_LAST_COMBAT, KEY_DIRECT_TARGET, KEY_DIRECT_NAME,
-            KEY_VENGEANCE, "PokeCraftOwnerHits", "PokeCraftOwnerHitsDay", "PokeCraftOwnerHitWindow"
+            KEY_DIRECT_DEATHS, KEY_VENGEANCE, "PokeCraftOwnerHits", "PokeCraftOwnerHitsDay", "PokeCraftOwnerHitWindow"
     };
 
     /**

@@ -8,7 +8,7 @@ import net.minecraft.resources.ResourceLocation;
  
 /**
  * Cliente -> servidor: "clic izquierdo con el palo que no golpeó a ninguna entidad" (al aire o a un bloque).
- * El servidor traza por su cuenta el rayo de hasta 256 bloques hacia donde mira el jugador, así que el paquete no
+ * El servidor traza por su cuenta el rayo de hasta 80 bloques hacia donde mira el jugador, así que el paquete no
  * lleva datos y el cliente no puede falsear el objetivo.
  */
 public record DirectAttackRequestPayload() implements CustomPacketPayload {

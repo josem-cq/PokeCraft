@@ -1,5 +1,6 @@
 package com.jose.pokecraft.ai;
 
+import com.jose.pokecraft.level.MobLevelManager;
 import com.jose.pokecraft.network.ModeStatusPayload;
 import com.jose.pokecraft.pokedex.MobStrengthManager;
 import net.minecraft.ChatFormatting;
@@ -46,25 +47,43 @@ public final class MobStatusDisplay {
                 : MobOrderManager.getOrder(mob).displayName();
     }
 
+    /**
+     * Tercera línea: con una poción utilizable en el slot, "Botón central: aplicar efecto a [X] (duración)" o, si está
+     * en cooldown, "Poción de [X] en cooldown (tiempo restante)". Vacía si no hay poción (o el mob está en Venganza).
+     */
+    private static Component potionLine(Mob mob) {
+        if (MobOrderManager.isVengeance(mob)) return Component.empty();
+        int duration = MobLevelManager.potionDuration(MobLevelManager.readLive(mob));
+        if (duration <= 0) return Component.empty();
+        int left = MobLevelManager.potionCooldownLeft(mob);
+        if (left > 0) {
+            return Component.translatable("message.pokecraft.potion.line_cooldown", name(mob),
+                    MobLevelManager.formatTicks(left)).withStyle(ChatFormatting.RED);
+        }
+        return Component.translatable("message.pokecraft.potion.line_ready", name(mob),
+                MobLevelManager.formatTicks(duration)).withStyle(ChatFormatting.AQUA);
+    }
+
     /** Tras cambiar el modo con el palo: "[X] ahora está siguiendo" + "Estado: PVE". */
     public static void showOrderChanged(ServerPlayer player, Mob mob, MobOrder order) {
         send(player,
                 Component.translatable("message.pokecraft.order_changed", name(mob), order.displayName()),
-                stateLine(MobOrderManager.isPvp(mob)));
+                stateLine(MobOrderManager.isPvp(mob)), potionLine(mob));
     }
 
     /** Al apuntar con el palo (pulso único): "[X] está siguiendo" + "Estado: PVE". */
     public static void showLook(ServerPlayer player, Mob mob) {
         send(player,
                 Component.translatable("message.pokecraft.order_look", name(mob), modeName(mob)),
-                stateLine(MobOrderManager.isPvp(mob)));
+                stateLine(MobOrderManager.isPvp(mob)), potionLine(mob));
     }
 
     /** Tras alternar PVP/PVE con clic izquierdo: el modo se mantiene y debajo aparece el estado nuevo. */
     public static void showPvpToggled(ServerPlayer player, Mob mob, boolean pvp) {
         send(player,
                 Component.translatable("message.pokecraft.order_look", name(mob), modeName(mob)),
-                Component.translatable("message.pokecraft.pvp_changed", pvpLabel(pvp)).withStyle(ChatFormatting.GRAY));
+                Component.translatable("message.pokecraft.pvp_changed", pvpLabel(pvp)).withStyle(ChatFormatting.GRAY),
+                potionLine(mob));
     }
 
     /**
@@ -75,10 +94,10 @@ public final class MobStatusDisplay {
         Component second = pendingUnlocks > 0
                 ? Component.translatable("message.pokecraft.level_up_unlocks", pendingUnlocks).withStyle(ChatFormatting.GREEN)
                 : Component.empty();
-        send(player, Component.translatable("message.pokecraft.level_up", name(mob), level), second);
+        send(player, Component.translatable("message.pokecraft.level_up", name(mob), level), second, Component.empty());
     }
 
-    private static void send(ServerPlayer player, Component modeLine, Component stateLine) {
-        PacketDistributor.sendToPlayer(player, new ModeStatusPayload(modeLine, stateLine));
+    private static void send(ServerPlayer player, Component modeLine, Component stateLine, Component potionLine) {
+        PacketDistributor.sendToPlayer(player, new ModeStatusPayload(modeLine, stateLine, potionLine));
     }
 }

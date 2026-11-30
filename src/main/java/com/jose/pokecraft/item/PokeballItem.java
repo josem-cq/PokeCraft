@@ -35,6 +35,7 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.util.List;
+import java.util.UUID;
 
 public class PokeballItem extends Item {
     public enum Tier { POKEBALL, GREATBALL, SUPERBALL, ULTRABALL, MASTERBALL }
@@ -138,6 +139,14 @@ public class PokeballItem extends Item {
         // Modo Venganza: inmune a la captura con cualquier bola (incluida la Master Ball).
         if (MobOrderManager.isVengeance(target)) {
             player.displayClientMessage(Component.translatable("message.pokecraft.vengeance.no_capture", target.getDisplayName()), true);
+            return false;
+        }
+
+        // Aliado de OTRO jugador: no se puede capturar con ninguna bola (tampoco con la Master Ball). Un aliado propio
+        // sí (la bola lo guarda como siempre) y un mob que volvió a ser salvaje ya no es aliado de nadie.
+        UUID allyOwner = MobOrderManager.getOwnerId(target);
+        if (MobOrderManager.isFriendly(target) && allyOwner != null && !allyOwner.equals(player.getUUID())) {
+            player.displayClientMessage(Component.translatable("message.pokecraft.capture.other_ally", target.getDisplayName()), true);
             return false;
         }
 

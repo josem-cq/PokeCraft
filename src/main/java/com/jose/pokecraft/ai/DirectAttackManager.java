@@ -33,9 +33,9 @@ import java.util.UUID;
  */
 public final class DirectAttackManager {
     /** Alcance máximo del ataque directo hacia donde mira el jugador (bloques). */
-    public static final double LOOK_RANGE = 256.0D;
+    public static final double LOOK_RANGE = 80.0D;
     /** Radio máximo (bloques) alrededor del jugador dentro del cual las órdenes globales alcanzan a sus aliados. */
-    public static final double ORDER_RADIUS = 256.0D;
+    public static final double ORDER_RADIUS = 80.0D;
     private static final double ORDER_RADIUS_SQR = ORDER_RADIUS * ORDER_RADIUS;
     /** Mínimo de ticks entre dos peticiones de largo alcance del mismo jugador (el rayo no es gratis). */
     private static final int REQUEST_COOLDOWN_TICKS = 4;
@@ -123,6 +123,11 @@ public final class DirectAttackManager {
             // Se apuntó a un mob aliado capturado: no es un objetivo válido y se ignora.
             // (Depuración, descomentar para comprobarlo en el juego:)
             // player.displayClientMessage(Component.literal("mob aliado"), true);
+            return;
+        }
+
+        if (MobOrderManager.isIgnoredPlayer(victim)) {
+            player.displayClientMessage(Component.translatable("message.pokecraft.direct_attack.ignored", victim.getName()), true);
             return;
         }
 

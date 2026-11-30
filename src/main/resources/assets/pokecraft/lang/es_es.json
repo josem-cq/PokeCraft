@@ -130,7 +130,7 @@
   "pokecraft.slot.armor.hint": "Armadura: suma defensa y aplica sus encantamientos",
   "pokecraft.slot.main_hand.hint": "Arma, herramienta, bloque o tótem (no pociones, flechas, fuegos artificiales, bolas ni armadura)",
   "pokecraft.slot.off_hand.hint": "Tótem de la inmortalidad, flechas o cohetes",
-  "pokecraft.slot.potion.hint": "Pociones y cualquier ítem comestible o bebible que dé efectos con duración (no instantáneos): se suman a los efectos del mob mientras esté activo",
+  "pokecraft.slot.potion.hint": "Pociones y cualquier ítem comestible o bebible que dé efectos con duración (no instantáneos). El ítem no se gasta: se activa con el botón central del ratón mirando al mob con el bastón; el efecto dura lo que indica el ítem y después hay un cooldown del doble de ese tiempo",
   "pokecraft.slot.reserve_ball.hint": "Bola vacía de reserva: ante un golpe letal el mob se guarda en su bola original en vez de morir (se gasta)",
   "message.pokecraft.level_up": "[%1$s] subió a nivel %2$d",
   "message.pokecraft.level_up_unlocks": "Slots por desbloquear: %1$d",
@@ -138,7 +138,7 @@
   "tooltip.pokecraft.training_staff.title": "Controles:",
   "tooltip.pokecraft.training_staff.1": "Clic derecho a un aliado: cambia su modo (seguir, quieto, defender…)",
   "tooltip.pokecraft.training_staff.2": "Clic izquierdo a un aliado propio: alterna PVP / PVE",
-  "tooltip.pokecraft.training_staff.3": "Clic izquierdo a otra entidad: ataque directo de tus aliados (hasta 256 bloques)",
+  "tooltip.pokecraft.training_staff.3": "Clic izquierdo a otra entidad: ataque directo de tus aliados (hasta 80 bloques)",
   "tooltip.pokecraft.training_staff.4": "Shift + clic izquierdo: cancela el ataque directo",
   "tooltip.pokecraft.training_staff.5": "Shift + clic derecho: todos tus aliados se quedan quietos",
   "tooltip.pokecraft.training_staff.6": "Mirar a un aliado muestra su modo y su estado PVP / PVE",
@@ -150,5 +150,14 @@
   "tooltip.pokecraft.wild_release.3": "Durante 24 horas del juego no atacará a su anterior dueño.",
   "tooltip.pokecraft.wild_release.4": "Se consume al usarlo; cualquiera podrá recapturarlo.",
   "message.pokecraft.wild_release.invalid": "Solo puede usarse sobre un aliado tuyo",
-  "message.pokecraft.wild_release.done": "%1$s vuelve a ser salvaje"
+  "message.pokecraft.wild_release.done": "%1$s vuelve a ser salvaje",
+  "message.pokecraft.capture.other_ally": "%1$s es aliado de otro jugador y no se puede capturar",
+  "message.pokecraft.direct_attack.ignored": "%1$s está en creativo o espectador: tus aliados lo ignoran",
+  "tooltip.pokecraft.training_staff.7": "Botón central mirando a un aliado: aplica el efecto de su slot de poción (hasta 80 bloques)",
+  "message.pokecraft.potion.line_ready": "Botón central: aplicar efecto a %1$s (%2$s)",
+  "message.pokecraft.potion.line_cooldown": "Poción de %1$s en cooldown (%2$s)",
+  "message.pokecraft.potion.applied": "%1$s recibe el efecto de su poción (%2$s)",
+  "message.pokecraft.potion.none": "%1$s no tiene ningún ítem con efectos en su slot de poción",
+  "message.pokecraft.potion.cooldown": "La poción de %1$s está en cooldown (%2$s restantes)",
+  "message.pokecraft.potion.no_target": "Apunta a uno de tus aliados (hasta %1$d bloques)"
 }

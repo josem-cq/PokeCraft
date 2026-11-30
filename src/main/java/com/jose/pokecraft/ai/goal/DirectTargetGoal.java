@@ -51,6 +51,8 @@ public class DirectTargetGoal extends TargetGoal implements ManagedGoal {
             lost();
             return false;
         }
+        // Jugador en creativo/espectador: el ataque se PAUSA (no se pierde) hasta que vuelva a supervivencia/aventura.
+        if (MobOrderManager.isIgnoredPlayer(victim)) return false;
         this.targetMob = victim;
         return true;
     }
@@ -62,6 +64,7 @@ public class DirectTargetGoal extends TargetGoal implements ManagedGoal {
             lost();
             return false;
         }
+        if (MobOrderManager.isIgnoredPlayer(victim)) return false; // pausa (ver canUse)
         this.targetMob = victim;
         mob.setTarget(victim);
         return true;

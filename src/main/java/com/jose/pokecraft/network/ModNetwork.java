@@ -2,6 +2,7 @@ package com.jose.pokecraft.network;
 
 import com.jose.pokecraft.PokeCraftMod;
 import com.jose.pokecraft.ai.DirectAttackManager;
+import com.jose.pokecraft.ai.PotionActivation;
 import com.jose.pokecraft.client.hud.ModeStatusOverlay;
 import com.jose.pokecraft.client.pokedex.ClientPokedexHandler;
 import com.jose.pokecraft.pokedex.EntityConfig;
@@ -27,6 +28,7 @@ public class ModNetwork {
         PayloadRegistrar registrar = event.registrar("1");
         registrar.playToServer(CancelDirectAttackPayload.TYPE, CancelDirectAttackPayload.STREAM_CODEC, ModNetwork::handleCancel);
         registrar.playToServer(DirectAttackRequestPayload.TYPE, DirectAttackRequestPayload.STREAM_CODEC, ModNetwork::handleDirectAttack);
+        registrar.playToServer(ApplyPotionRequestPayload.TYPE, ApplyPotionRequestPayload.STREAM_CODEC, ModNetwork::handleApplyPotion);
 
         // PokéDex: el cliente pide sus datos al abrirla y el servidor responde con el mapa completo.
         registrar.playToServer(PokedexRequestPayload.TYPE, PokedexRequestPayload.STREAM_CODEC, ModNetwork::handlePokedexRequest);
@@ -42,7 +44,7 @@ public class ModNetwork {
 
         // Indicador de dos líneas de un aliado (modo + estado PVP/PVE). Misma razón para la lambda.
         registrar.playToClient(ModeStatusPayload.TYPE, ModeStatusPayload.STREAM_CODEC,
-                (payload, context) -> context.enqueueWork(() -> ModeStatusOverlay.show(payload.mode(), payload.pvp())));
+                (payload, context) -> context.enqueueWork(() -> ModeStatusOverlay.show(payload.mode(), payload.pvp(), payload.potion())));
     }
 
     /** Nivel de permisos mínimo para editar la configuración (operador). */
@@ -81,6 +83,16 @@ public class ModNetwork {
                     && !player.isShiftKeyDown()
                     && player.getMainHandItem().is(PokeCraftMod.TRAINING_STAFF.get())) {
                 DirectAttackManager.startDirectAttackFromLook(player);
+            }
+        });
+    }
+
+    private static void handleApplyPotion(ApplyPotionRequestPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            // Se revalida en el servidor: bastón en la mano principal.
+            if (context.player() instanceof ServerPlayer player
+                    && player.getMainHandItem().is(PokeCraftMod.TRAINING_STAFF.get())) {
+                PotionActivation.fromLook(player);
             }
         });
     }

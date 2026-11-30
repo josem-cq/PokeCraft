@@ -9,7 +9,8 @@ import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Indicador de dos líneas sobre la barra de objetos: el modo del aliado arriba y, justo debajo, su estado PVP/PVE.
+ * Indicador sobre la barra de objetos: el modo del aliado arriba, justo debajo su estado PVP/PVE y, si tiene poción,
+ * una tercera línea (aplicar efecto / cooldown).
  * Cada línea llega ya construida desde el servidor, así que son totalmente independientes entre sí.
  *
  * Se muestra unos segundos y se desvanece. Solo se invoca desde el cliente (ModNetwork lo llama dentro de una lambda
@@ -20,25 +21,29 @@ public final class ModeStatusOverlay {
     private static final long FADE_MS = 500L;
     private static final int LINE_HEIGHT = 11;
     /** Distancia desde el borde inferior de la pantalla; deja libre la barra de acción vanilla (y - 68). */
-    private static final int BOTTOM_OFFSET = 94;
+    private static final int BOTTOM_OFFSET = 106;
 
     @Nullable
     private static Component modeLine;
     @Nullable
     private static Component pvpLine;
+    @Nullable
+    private static Component potionLine;
     private static long expiresAt = 0L;
 
     private ModeStatusOverlay() {}
 
-    public static void show(Component mode, Component pvp) {
+    public static void show(Component mode, Component pvp, Component potion) {
         modeLine = mode;
         pvpLine = pvp;
+        potionLine = potion;
         expiresAt = Util.getMillis() + HOLD_MS;
     }
 
     public static void clear() {
         modeLine = null;
         pvpLine = null;
+        potionLine = null;
         expiresAt = 0L;
     }
 
@@ -66,5 +71,9 @@ public final class ModeStatusOverlay {
 
         graphics.drawCenteredString(font, mode, centerX, y, color);
         graphics.drawCenteredString(font, pvp, centerX, y + LINE_HEIGHT, color);
+        Component potion = potionLine;
+        if (potion != null && !potion.getString().isEmpty()) {
+            graphics.drawCenteredString(font, potion, centerX, y + 2 * LINE_HEIGHT, color);
+        }
     }
 }

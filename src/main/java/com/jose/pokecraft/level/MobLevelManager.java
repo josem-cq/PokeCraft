@@ -70,7 +70,6 @@ public final class MobLevelManager {
     /** Fracción de la vida máxima con la que el mob sale de la bola de reserva tras un golpe letal. */
     public static final float RESERVE_REVIVE_FRACTION = 0.25F;
     /** Duración (ticks) con la que se renueva cada 40 ticks el efecto de la poción permanente. */
-    private static final int POTION_REFRESH_DURATION = 120;
 
     private static final ResourceLocation ID_HEALTH = ResourceLocation.fromNamespaceAndPath(PokeCraftMod.MOD_ID, "level_health");
     private static final ResourceLocation ID_DAMAGE = ResourceLocation.fromNamespaceAndPath(PokeCraftMod.MOD_ID, "level_damage");
@@ -267,9 +266,6 @@ public final class MobLevelManager {
                 mob.setDropChance(slot.equipment(), 2.0F);
             }
         }
-
-        // Efectos de la poción del slot desde el primer tick (con sus partículas), sin esperar al ciclo de renovación.
-        applyPotionEffects(mob, data);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -364,26 +360,70 @@ public final class MobLevelManager {
         return !resolveEffects(stack, level).isEmpty();
     }
 
-    /**
-     * Cada 40 ticks renueva los efectos del slot de poción (si está desbloqueado). Se renuevan con una duración corta:
-     * si se quita el ítem o el mob sale del juego, caducan solos en unos segundos.
-     */
-    public static void tickPotion(Mob mob) {
-        applyPotionEffects(mob, readLive(mob));
+    /** Cooldown restante (ticks) de la poción del mob. Vive en sus datos persistentes: sobrevive a cambiar de ítem y a las bolas. */
+    public static final String KEY_POTION_COOLDOWN = "PokeCraftPotionCooldown";
+    /** Duración que se da a un efecto "infinito" de un ítem (no se admiten efectos eternos). */
+    private static final int INFINITE_EFFECT_TICKS = 3600;
+
+    public enum PotionUse { OK, NO_POTION, COOLDOWN }
+
+    private static int effectTicks(MobEffectInstance effect) {
+        return effect.isInfiniteDuration() ? INFINITE_EFFECT_TICKS : Math.max(1, effect.getDuration());
+    }
+
+    /** Duración de la poción del slot en ticks: la del efecto más largo. 0 si el slot está bloqueado o vacío. */
+    public static int potionDuration(MobLevelData data) {
+        if (!data.isUnlocked(MobSlot.POTION)) return 0;
+        int longest = 0;
+        for (MobEffectInstance effect : data.effects()) longest = Math.max(longest, effectTicks(effect));
+        return longest;
+    }
+
+    public static int potionCooldownLeft(Mob mob) {
+        return Math.max(0, mob.getPersistentData().getInt(KEY_POTION_COOLDOWN));
     }
 
     /**
-     * Los efectos se SUMAN a los que el mob ya tenga (también los permanentes con que aparezca, como los de algunas
-     * arañas): nunca se quita ni se sustituye nada; si el efecto ya existe, el motor conserva el más fuerte y, al
-     * caducar el de la poción, recupera el original. Son visibles (partículas de poción) y tocan los atributos como
-     * cualquier efecto.
+     * Descuenta 1 tick del cooldown. Solo avanza mientras el mob está en el mundo y se procesa (aliado cargado y vivo):
+     * dentro de una bola, un tarro o un chunk descargado queda congelado, igual que los efectos de poción del mob.
      */
-    private static void applyPotionEffects(Mob mob, MobLevelData data) {
-        if (!data.isUnlocked(MobSlot.POTION)) return;
-        for (MobEffectInstance effect : data.effects()) {
-            mob.addEffect(new MobEffectInstance(effect.getEffect(), POTION_REFRESH_DURATION,
-                    effect.getAmplifier(), false, true, true));
+    public static void tickPotionCooldown(Mob mob) {
+        CompoundTag data = mob.getPersistentData();
+        int left = data.getInt(KEY_POTION_COOLDOWN);
+        if (left <= 0) {
+            if (data.contains(KEY_POTION_COOLDOWN)) data.remove(KEY_POTION_COOLDOWN);
+        } else if (left == 1) {
+            data.remove(KEY_POTION_COOLDOWN);
+        } else {
+            data.putInt(KEY_POTION_COOLDOWN, left - 1);
         }
+    }
+
+    /**
+     * El dueño activa la poción del slot (el ítem NO se gasta). Cada efecto se aplica una vez con la duración que
+     * indica el ítem, SUMADO a lo que el mob ya tenga (nunca se quita ni se sustituye nada; si ya existe el mismo
+     * efecto, el motor conserva el más fuerte), con partículas visibles. Después empieza un cooldown de 2 veces la
+     * duración del efecto más largo, contado desde la activación y que NO se pierde al quitar o cambiar el ítem: solo
+     * al terminar puede activarse otra poción, y su cooldown será el doble de SU duración.
+     */
+    public static PotionUse activatePotion(Mob mob) {
+        MobLevelData data = readLive(mob);
+        int duration = potionDuration(data);
+        if (duration <= 0) return PotionUse.NO_POTION;
+        if (potionCooldownLeft(mob) > 0) return PotionUse.COOLDOWN;
+
+        for (MobEffectInstance effect : data.effects()) {
+            mob.addEffect(new MobEffectInstance(effect.getEffect(), effectTicks(effect), effect.getAmplifier(),
+                    false, true, true));
+        }
+        mob.getPersistentData().putInt(KEY_POTION_COOLDOWN, (int) Math.min(Integer.MAX_VALUE, 2L * duration));
+        return PotionUse.OK;
+    }
+
+    /** Ticks -> "m:ss" (redondeando hacia arriba a segundos enteros). */
+    public static String formatTicks(int ticks) {
+        int seconds = Math.max(0, (ticks + 19) / 20);
+        return (seconds / 60) + ":" + String.format("%02d", seconds % 60);
     }
 
     // ---------------------------------------------------------------------------------------------

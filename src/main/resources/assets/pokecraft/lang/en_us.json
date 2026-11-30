@@ -113,7 +113,7 @@
   "pokecraft.slot.armor.hint": "Armor: adds defense and applies its enchantments",
   "pokecraft.slot.main_hand.hint": "Weapon, tool, block or totem (no potions, arrows, fireworks, balls or armor)",
   "pokecraft.slot.off_hand.hint": "Totem of Undying, arrows or firework rockets",
-  "pokecraft.slot.potion.hint": "Potions and any edible or drinkable item that gives timed (non-instant) effects: added to the mob's effects while it is active",
+  "pokecraft.slot.potion.hint": "Potions and any edible or drinkable item that gives timed (non-instant) effects. The item is not consumed: activate it with the middle mouse button while looking at the mob with the staff; the effect lasts as long as the item says, followed by a cooldown of twice that time",
   "pokecraft.slot.reserve_ball.hint": "Empty reserve ball: on a lethal hit the mob is stored in its original ball instead of dying (it is used up)",
   "message.pokecraft.config_save_failed": "Could not save the entity configuration",
   "message.pokecraft.config_saved": "Entity configuration saved",
@@ -127,7 +127,7 @@
   "tooltip.pokecraft.training_staff.title": "Controls:",
   "tooltip.pokecraft.training_staff.1": "Right-click an ally: change its mode (follow, stay, defend…)",
   "tooltip.pokecraft.training_staff.2": "Left-click your own ally: toggle PVP / PVE",
-  "tooltip.pokecraft.training_staff.3": "Left-click another entity: direct attack by your allies (up to 256 blocks)",
+  "tooltip.pokecraft.training_staff.3": "Left-click another entity: direct attack by your allies (up to 80 blocks)",
   "tooltip.pokecraft.training_staff.4": "Shift + left-click: cancel the direct attack",
   "tooltip.pokecraft.training_staff.5": "Shift + right-click: all your allies stay still",
   "tooltip.pokecraft.training_staff.6": "Looking at an ally shows its mode and PVP / PVE status",
@@ -150,5 +150,14 @@
   "pokecraft.pokedex.save": "Save",
   "pokecraft.pokedex.toggle.title": "Active entity (true/false)",
   "pokecraft.pokedex.toggle.hint": "Active: can be captured, stored in jars and appears in the PokéDex",
-  "pokecraft.debug.spawn": "Spawn %1$s"
+  "pokecraft.debug.spawn": "Spawn %1$s",
+  "message.pokecraft.capture.other_ally": "%1$s is another player's ally and cannot be captured",
+  "message.pokecraft.direct_attack.ignored": "%1$s is in creative or spectator mode: your allies ignore them",
+  "tooltip.pokecraft.training_staff.7": "Middle mouse button while looking at an ally: applies its potion slot effect (up to 80 blocks)",
+  "message.pokecraft.potion.line_ready": "Middle button: apply effect to %1$s (%2$s)",
+  "message.pokecraft.potion.line_cooldown": "%1$s's potion is on cooldown (%2$s)",
+  "message.pokecraft.potion.applied": "%1$s receives its potion effect (%2$s)",
+  "message.pokecraft.potion.none": "%1$s has no item with effects in its potion slot",
+  "message.pokecraft.potion.cooldown": "%1$s's potion is on cooldown (%2$s left)",
+  "message.pokecraft.potion.no_target": "Aim at one of your allies (up to %1$d blocks)"
 }

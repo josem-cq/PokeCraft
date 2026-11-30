@@ -105,12 +105,13 @@ public final class VengeanceManager {
     }
 
     /**
-     * Víctima del mob en venganza: su dueño, si está conectado, vivo y en la misma dimensión. Si no lo está, el mob
+     * Víctima del mob en venganza: su dueño, si está conectado, vivo, en la misma dimensión y no está en creativo ni
+     * espectador (en ese caso la venganza se pausa hasta que vuelva a supervivencia/aventura). Si no, el mob
      * espera sin objetivo (no hay teletransporte ni persecución entre dimensiones) y retoma al volver el dueño.
      */
     @Nullable
     public static LivingEntity resolveTarget(Mob mob) {
         Player owner = MobOrderManager.getOwner(mob);
-        return owner != null && owner.isAlive() && !owner.isSpectator() ? owner : null;
+        return owner != null && owner.isAlive() && !MobOrderManager.isIgnoredPlayer(owner) ? owner : null;
     }
 }

@@ -52,6 +52,8 @@ public class MobLevelEvents {
         if (!(event.getEntity() instanceof Mob mob) || mob.level().isClientSide()) return;
         if (MobLevelManager.tryReserveCapture(mob)) {
             event.setCanceled(true);
+            // Se guardó en su bola: los aliados que iban a por él (ataque directo u objetivo) lo sueltan.
+            MobOrderManager.clearTargetsOn(mob);
         }
     }
 
@@ -79,11 +81,8 @@ public class MobLevelEvents {
             MobLevelManager.endPickupGate(gated);
             if (MobOrderManager.isFriendly(gated)) {
                 MobGearGuard.tick(gated);
+                MobLevelManager.tickPotionCooldown(gated);
             }
-        }
-        if (event.getEntity() instanceof Mob mob && mob.tickCount % 40 == 0
-                && !mob.level().isClientSide() && MobOrderManager.isFriendly(mob)) {
-            MobLevelManager.tickPotion(mob);
         }
     }
 

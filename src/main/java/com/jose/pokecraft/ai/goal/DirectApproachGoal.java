@@ -70,7 +70,7 @@ public class DirectApproachGoal extends Goal implements ManagedGoal {
     public boolean canUse() {
         if (mob.isPassenger() || mob.isLeashed()) return false;
         LivingEntity target = resolve();
-        if (target == null) return false;
+        if (target == null || MobOrderManager.isIgnoredPlayer(target)) return false;
         if (nativeAiCanTakeOver(target, 0.0D)) return false;
         this.victim = target;
         return true;
@@ -79,7 +79,7 @@ public class DirectApproachGoal extends Goal implements ManagedGoal {
     @Override
     public boolean canContinueToUse() {
         LivingEntity target = resolve();
-        if (target == null) return false;
+        if (target == null || MobOrderManager.isIgnoredPlayer(target)) return false;
         this.victim = target;
         // Histéresis de 1 bloque para no alternar de control en el borde.
         return !nativeAiCanTakeOver(target, 1.0D);

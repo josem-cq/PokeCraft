@@ -33,6 +33,7 @@ import net.neoforged.neoforge.event.AnvilUpdateEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.MobDespawnEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -366,6 +367,20 @@ public class ModEventHandlers {
         }
         event.setCancellationResult(InteractionResult.FAIL);
         event.setCanceled(true);
+    }
+
+    /**
+     * Muerte real de un jugador o de un aliado capturado (con un tótem o una bola de reserva el evento no llega aquí,
+     * o llega cancelado): quienes lo atacaban por ataque directo u objetivo lo sueltan, y un jugador que reaparece
+     * NO vuelve a ser objetivo salvo una orden nueva. Prioridad baja y sin recibir cancelados.
+     */
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public static void onLivingDeath(LivingDeathEvent event) {
+        LivingEntity dead = event.getEntity();
+        if (dead.level().isClientSide()) return;
+        if (dead instanceof Player || MobOrderManager.isFriendly(dead)) {
+            MobOrderManager.clearTargetsOn(dead);
+        }
     }
 
     // ---------------------------------------------------------------------------------------------

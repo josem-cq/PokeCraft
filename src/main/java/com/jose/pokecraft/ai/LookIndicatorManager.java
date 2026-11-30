@@ -25,7 +25,7 @@ import java.util.UUID;
  */
 public final class LookIndicatorManager {
     /** Alcance de la mirada, en bloques. */
-    public static final double LOOK_RANGE = 16.0D;
+    public static final double LOOK_RANGE = 80.0D;
     private static final int CHECK_INTERVAL_TICKS = 2;
 
     /** Jugador -> última entidad aliada sobre la que se mostró el indicador (solo hilo del servidor). */
@@ -57,7 +57,7 @@ public final class LookIndicatorManager {
      * Entidad a la que apunta el jugador (la más cercana en su línea de mirada, sin atravesar bloques); solo se
      * devuelve si es un aliado capturado de este jugador. Que otra criatura se interponga tapa al aliado.
      */
-    private static Mob findLookedAlly(ServerPlayer player) {
+    public static Mob findLookedAlly(ServerPlayer player) {
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getViewVector(1.0F);
         Vec3 end = eye.add(look.scale(LOOK_RANGE));

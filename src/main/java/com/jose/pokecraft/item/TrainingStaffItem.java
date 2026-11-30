@@ -23,7 +23,7 @@ public class TrainingStaffItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         super.appendHoverText(stack, context, tooltip, flag);
         tooltip.add(Component.translatable("tooltip.pokecraft.training_staff.title").withStyle(ChatFormatting.GOLD));
-        for (int i = 1; i <= 6; i++) {
+        for (int i = 1; i <= 7; i++) {
             tooltip.add(Component.translatable("tooltip.pokecraft.training_staff." + i).withStyle(ChatFormatting.GRAY));
         }
     }

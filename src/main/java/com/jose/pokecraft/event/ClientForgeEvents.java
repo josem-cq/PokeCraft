@@ -1,12 +1,14 @@
 package com.jose.pokecraft.event;
  
 import com.jose.pokecraft.PokeCraftMod;
+import com.jose.pokecraft.network.ApplyPotionRequestPayload;
 import com.jose.pokecraft.network.CancelDirectAttackPayload;
 import com.jose.pokecraft.network.DirectAttackRequestPayload;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
  
@@ -17,7 +19,7 @@ public class ClientForgeEvents {
     /**
      * Clic izquierdo al aire con el bastón en la mano principal (el servidor no recibe ningún evento):
      *  - Con Shift: cancela el ataque directo.
-     *  - Sin Shift: pide un ataque directo a lo que haya en la mira, hasta 256 bloques (lo resuelve el servidor).
+     *  - Sin Shift: pide un ataque directo a lo que haya en la mira, hasta 80 bloques (lo resuelve el servidor).
      * Si el clic golpea una entidad al alcance normal, este evento no se dispara y lo atiende AttackEntityEvent.
      */
     @SubscribeEvent
@@ -32,6 +34,20 @@ public class ClientForgeEvents {
         }
     }
  
+    /**
+     * Botón central del ratón (el de "elegir bloque") con el bastón en la mano principal: pide activar el efecto del
+     * slot de poción del aliado al que se mira (hasta 80 bloques; lo resuelve el servidor). Se cancela el "elegir
+     * bloque" vanilla para que no cambie la mano a la vez.
+     */
+    @SubscribeEvent
+    public static void onPickKey(InputEvent.InteractionKeyMappingTriggered event) {
+        if (!event.isPickBlock()) return;
+        var player = net.minecraft.client.Minecraft.getInstance().player;
+        if (player == null || !player.getMainHandItem().is(PokeCraftMod.TRAINING_STAFF.get())) return;
+        event.setCanceled(true);
+        PacketDistributor.sendToServer(ApplyPotionRequestPayload.INSTANCE);
+    }
+
     /**
      * Clic izquierdo con el bastón apuntando a un bloque cercano: el rayo del servidor decide si hay una entidad
      * visible antes de ese bloque (el bloque la tapa si está delante). Con Shift ya lo cancela el servidor.
