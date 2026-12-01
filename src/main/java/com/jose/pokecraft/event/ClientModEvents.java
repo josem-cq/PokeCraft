@@ -3,6 +3,7 @@ package com.jose.pokecraft.event;
 import com.jose.pokecraft.PokeCraftMod;
 import com.jose.pokecraft.client.hud.ModeStatusOverlay;
 import com.jose.pokecraft.client.renderer.MobJarRenderer;
+import com.jose.pokecraft.client.renderer.TrainingStaffRenderer;
 import com.jose.pokecraft.client.screen.TrainingTableScreen;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
@@ -12,6 +13,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 
@@ -29,6 +31,12 @@ public class ClientModEvents {
         event.registerAboveAll(
                 ResourceLocation.fromNamespaceAndPath(PokeCraftMod.MOD_ID, "mode_status"),
                 ModeStatusOverlay::render);
+    }
+
+    /** Modelos sueltos del Bastón de Entrenamiento (cuerpos, pokebola y orbe) que dibuja su renderer. */
+    @SubscribeEvent
+    public static void registerAdditionalModels(ModelEvent.RegisterAdditional event) {
+        TrainingStaffRenderer.registerModels(event);
     }
 
     /** Pantalla de la Mesa de Entrenamiento. */

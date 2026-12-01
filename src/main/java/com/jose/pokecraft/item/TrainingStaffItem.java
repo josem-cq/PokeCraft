@@ -5,8 +5,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Bastón de Entrenamiento: sustituye al palo vanilla como herramienta de órdenes del mod (cambio de modo, PVP/PVE,
@@ -17,6 +19,12 @@ import java.util.List;
 public class TrainingStaffItem extends Item {
     public TrainingStaffItem(Properties properties) {
         super(properties);
+    }
+
+    /** Renderer propio (pokebola flotante animada). Solo se ejecuta en el cliente. */
+    @Override
+    public void initializeClient(Consumer<IClientItemExtensions> consumer) {
+        consumer.accept(new com.jose.pokecraft.client.renderer.TrainingStaffClientExtensions());
     }
 
     @Override

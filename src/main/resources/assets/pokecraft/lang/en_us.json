@@ -160,5 +160,8 @@
   "message.pokecraft.potion.none": "%1$s has no item with effects in its potion slot",
   "message.pokecraft.potion.cooldown": "%2$s's potion is on cooldown: %1$s available in %3$s",
   "message.pokecraft.potion.no_target": "Aim at one of your allies (up to %1$d blocks)",
-  "message.pokecraft.potion.not_yours": "You cannot give orders to another player's ally"
+  "message.pokecraft.potion.not_yours": "You cannot give orders to another player's ally",
+  "message.pokecraft.staff_model": "Staff model: %1$d of %2$d",
+  "item.pokecraft.training_staff_preview": "Test staff %1$d",
+  "tooltip.pokecraft.training_staff_preview": "Design preview only: gives no orders"
 }
