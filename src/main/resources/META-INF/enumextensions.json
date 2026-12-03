@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "enum": "net/minecraft/client/model/HumanoidModel$ArmPose",
+      "name": "POKECRAFT_STAFF",
+      "constructor": "(ZLnet/neoforged/neoforge/client/IArmPoseTransformer;)V",
+      "parameters": {
+        "class": "com/jose/pokecraft/client/StaffArmPose",
+        "field": "POSE_PARAMS"
+      }
+    }
+  ]
+}
