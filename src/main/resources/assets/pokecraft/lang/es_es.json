@@ -160,8 +160,5 @@
   "message.pokecraft.potion.none": "%1$s no tiene ningún ítem con efectos en su slot de poción",
   "message.pokecraft.potion.cooldown": "La poción de %2$s está en cooldown: %1$s disponible en %3$s",
   "message.pokecraft.potion.no_target": "Apunta a uno de tus aliados (hasta %1$d bloques)",
-  "message.pokecraft.potion.not_yours": "No puedes dar órdenes a un aliado de otro jugador",
-  "message.pokecraft.staff_model": "Modelo del bastón: %1$d de %2$d",
-  "item.pokecraft.training_staff_preview": "Bastón de prueba %1$d",
-  "tooltip.pokecraft.training_staff_preview": "Solo para ver el diseño: no da órdenes"
+  "message.pokecraft.potion.not_yours": "No puedes dar órdenes a un aliado de otro jugador"
 }
