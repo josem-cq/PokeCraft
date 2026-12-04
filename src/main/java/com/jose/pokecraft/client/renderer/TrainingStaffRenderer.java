@@ -8,6 +8,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelManager;
@@ -120,14 +123,12 @@ public class TrainingStaffRenderer extends BlockEntityWithoutLevelRenderer {
     }
 
     /**
-     * Piezas animadas del bastón: pokebola que flota y gira, orbe central y 3 motas que orbitan.
+     * Piezas animadas del bastón: pokebola que flota y gira y el núcleo de energía debajo de ella.
      * Para ajustar la animación, cambia los números (ver los comentarios de la clase Part).
      */
     private static final Part[] PARTS = {
-            new Part("training_staff_17_ball").y(25.5f).bob(1.0f, 0.13f).spin(0, 2f, 0).rock(4f, 0.09f),
-            new Part("training_staff_17_fx").y(20f).spin(0, 6f, 0).tilt(35f).scale(0.9f).pulse(0.1f, 0.25f).glow(),
-            new Part("training_staff_17_fx").y(25.5f).count(3).orbit(5.0f, 5f).bob(1.5f, 0.1f)
-                    .spin(0, 9f, 0).scale(0.3f).glow()
+            new Part("training_staff_17_ball").y(26.0f).bob(0.5f, 0.13f).spin(0, 1.0f, 0).rock(4f, 0.09f),
+            new Part("training_staff_17_fx").y(20f).spin(0, 6f, 0).tilt(35f).scale(0.6f).pulse(0.07f, 0.25f).glow()
     };
 
     private static ResourceLocation id(String path) {
@@ -256,7 +257,16 @@ public class TrainingStaffRenderer extends BlockEntityWithoutLevelRenderer {
             if (s != 1f) pose.scale(s, s, s);
             // Dibujar el modelo ya transformado. ItemRenderer.render se encarga de la textura, el brillo y el
             // "foil" (brillo de encantamiento si el ítem lo tuviera).
-            ir.render(stack, ctx, left, pose, buffers, partLight, overlay, model);
+            if (p.glow) {
+                // Piezas "de energía": render type propio SIN iluminación por cara (ver StaffRenderTypes). Todas las
+                // caras salen con el mismo tono desde cualquier ángulo y escribe profundidad. Al no pasar por
+                // ItemRenderer.render, hay que hacer a mano el "-0.5" que él aplica.
+                pose.translate(-0.5f, -0.5f, -0.5f);
+                ir.renderModelLists(model, stack, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, pose,
+                        buffers.getBuffer(StaffRenderTypes.energyTranslucent(TextureAtlas.LOCATION_BLOCKS)));
+            } else {
+                ir.render(stack, ctx, left, pose, buffers, partLight, overlay, model);
+            }
             pose.popPose();
         }
     }
