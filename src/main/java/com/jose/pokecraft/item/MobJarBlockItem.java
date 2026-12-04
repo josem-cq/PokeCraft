@@ -27,7 +27,7 @@ public class MobJarBlockItem extends BlockItem {
         CompoundTag entityTag = tag.contains("CapturedEntity") ? tag.getCompound("CapturedEntity") : tag;
         if (!entityTag.contains("id")) return;
  
-        tooltipComponents.add(Component.literal("§8-----------------"));
+        tooltipComponents.add(CapturedMobStats.separator());
         // Nombre, bola de origen, Salud, Armadura, Daño, efectos e ID: todo calculado de forma universal.
         CapturedMobStats.appendTooltip(tooltipComponents, entityTag, context, true);
     }

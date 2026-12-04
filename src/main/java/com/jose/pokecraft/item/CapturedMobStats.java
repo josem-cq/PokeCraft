@@ -301,7 +301,7 @@ public final class CapturedMobStats {
             }
             return Component.literal(raw);
         }
-        return type != null ? type.getDescription() : Component.literal("Desconocido");
+        return type != null ? type.getDescription() : Component.translatable("tooltip.pokecraft.unknown");
     }
 
     private static Component getBallName(CompoundTag entityTag) {
@@ -317,9 +317,12 @@ public final class CapturedMobStats {
         HolderLookup.Provider registries = context.registries();
         EntityType<?> type = getEntityType(entityTag);
 
-        tooltip.add(Component.literal("§aContiene: §f").append(getDisplayName(entityTag, type, registries, context.level())));
+        tooltip.add(Component.translatable("tooltip.pokecraft.contains",
+                        white(getDisplayName(entityTag, type, registries, context.level())))
+                .withStyle(ChatFormatting.GREEN));
         if (includeBall) {
-            tooltip.add(Component.literal("§7Bola: §f").append(getBallName(entityTag)));
+            tooltip.add(Component.translatable("tooltip.pokecraft.ball", white(getBallName(entityTag)))
+                    .withStyle(ChatFormatting.GRAY));
         }
 
         // Modo con el que saldrá el mob al liberarse (siguiendo / quieto / proteger...) y, tras una coma, su estado
@@ -334,7 +337,8 @@ public final class CapturedMobStats {
         appendActiveEffects(tooltip, entityTag, registries);
 
         if (entityTag.contains("id", Tag.TAG_STRING)) {
-            tooltip.add(Component.literal("§7ID: " + entityTag.getString("id")));
+            tooltip.add(Component.translatable("tooltip.pokecraft.id", white(Component.literal(entityTag.getString("id"))))
+                    .withStyle(ChatFormatting.GRAY));
         }
     }
 
@@ -354,18 +358,25 @@ public final class CapturedMobStats {
     }
 
     private static void appendStatLines(List<Component> tooltip, Stats stats) {
-        String healthStr = "§7Salud: §f" + (int) Math.ceil(stats.health()) + " / " + (int) Math.ceil(stats.maxHealth());
+        String healthStr = (int) Math.ceil(stats.health()) + " / " + (int) Math.ceil(stats.maxHealth());
         if (stats.absorption() > 0f) {
             healthStr += " (+" + (int) Math.ceil(stats.absorption()) + " 💛)";
         }
-        healthStr += " §c❤";
-        tooltip.add(Component.literal(healthStr));
+        // Salud: valor en blanco y el corazón en rojo; la etiqueta ("Salud:") viene del archivo de idioma.
+        tooltip.add(Component.translatable("tooltip.pokecraft.health",
+                        Component.literal(healthStr).withStyle(ChatFormatting.WHITE)
+                                .append(Component.literal(" ❤").withStyle(ChatFormatting.RED)))
+                .withStyle(ChatFormatting.GRAY));
 
         if (stats.armor() > 0.0) {
-            tooltip.add(Component.literal("§7Armadura: §f" + format(stats.armor()) + " 🛡"));
+            tooltip.add(Component.translatable("tooltip.pokecraft.armor",
+                            white(Component.literal(format(stats.armor()) + " 🛡")))
+                    .withStyle(ChatFormatting.GRAY));
         }
         if (stats.hasAttack() && stats.attackDamage() > 0.0) {
-            tooltip.add(Component.literal("§7Daño: §f" + format(stats.attackDamage()) + " ⚔"));
+            tooltip.add(Component.translatable("tooltip.pokecraft.damage",
+                            white(Component.literal(format(stats.attackDamage()) + " ⚔")))
+                    .withStyle(ChatFormatting.GRAY));
         }
     }
 
@@ -405,11 +416,22 @@ public final class CapturedMobStats {
         Map<Holder<MobEffect>, Integer> effects = activeEffects(entityTag, registries);
         if (effects.isEmpty()) return;
 
-        tooltip.add(Component.literal("§7Efectos activos:"));
+        tooltip.add(Component.translatable("tooltip.pokecraft.effects").withStyle(ChatFormatting.GRAY));
         for (Map.Entry<Holder<MobEffect>, Integer> entry : effects.entrySet()) {
             Component effectName = Component.translatable(entry.getKey().value().getDescriptionId());
-            tooltip.add(Component.literal(" §7- ").append(effectName).append(" (Nivel " + (entry.getValue() + 1) + ")"));
+            tooltip.add(Component.translatable("tooltip.pokecraft.effect_line", white(effectName), entry.getValue() + 1)
+                    .withStyle(ChatFormatting.GRAY));
         }
+    }
+
+    /** Línea separadora gris oscuro: solo guiones, no lleva texto que traducir. */
+    public static Component separator() {
+        return Component.literal("-----------------").withStyle(ChatFormatting.DARK_GRAY);
+    }
+
+    /** Mantiene el estilo propio del componente (p. ej. el color por fortaleza) y, si no tiene, lo deja en blanco. */
+    private static Component white(Component component) {
+        return Component.empty().withStyle(ChatFormatting.WHITE).append(component);
     }
 
     private static String format(double value) {

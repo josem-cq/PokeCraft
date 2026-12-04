@@ -5,6 +5,7 @@ import com.jose.pokecraft.entity.PokeballProjectileEntity;
 import com.jose.pokecraft.pokedex.CaptureRules;
 import com.jose.pokecraft.pokedex.PokedexManager;
 import com.mojang.logging.LogUtils;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.component.DataComponents;
@@ -81,46 +82,59 @@ public class PokeballItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
         super.appendHoverText(stack, context, tooltipComponents, tooltipFlag);
 
+        // Todo el texto sale de es_es.json / en_us.json (claves tooltip.pokecraft.ball.*).
         switch (tier) {
             case POKEBALL -> {
-                tooltipComponents.add(Component.literal("§7Tier: Poké Ball Básica (Bonus: 1.0x)"));
-                tooltipComponents.add(Component.literal("§8-----------------"));
-                tooltipComponents.add(Component.literal("§a• Pasivos: §f100% de probabilidad fija."));
-                tooltipComponents.add(Component.literal("§e• Neutrales: §fFórmula + 20% extra."));
-                tooltipComponents.add(Component.literal("§c• Hostiles: §fFórmula basada en HP max/actual."));
+                tooltipComponents.add(tierLine("1.0x"));
+                tooltipComponents.add(CapturedMobStats.separator());
+                tooltipComponents.add(ballLine(ChatFormatting.GREEN, "passive", "passive"));
+                tooltipComponents.add(ballLine(ChatFormatting.YELLOW, "neutral", "neutral_basic"));
+                tooltipComponents.add(ballLine(ChatFormatting.RED, "hostile", "hostile_basic"));
             }
-            case GREATBALL -> {
-                tooltipComponents.add(Component.literal("§7Tier: Great Ball (Bonus: 1.3x)"));
-                tooltipComponents.add(Component.literal("§8-----------------"));
-                tooltipComponents.add(Component.literal("§a• Pasivos: §f100% de probabilidad fija."));
-                tooltipComponents.add(Component.literal("§e• Neutrales/Hostiles: §fMultiplicador 1.3x."));
-            }
-            case SUPERBALL -> {
-                tooltipComponents.add(Component.literal("§7Tier: Super Ball (Bonus: 1.8x)"));
-                tooltipComponents.add(Component.literal("§8-----------------"));
-                tooltipComponents.add(Component.literal("§a• Pasivos: §f100% de probabilidad fija."));
-                tooltipComponents.add(Component.literal("§e• Neutrales/Hostiles: §fMultiplicador 1.8x."));
-            }
-            case ULTRABALL -> {
-                tooltipComponents.add(Component.literal("§7Tier: Ultra Ball (Bonus: 2.5x)"));
-                tooltipComponents.add(Component.literal("§8-----------------"));
-                tooltipComponents.add(Component.literal("§a• Pasivos: §f100% de probabilidad fija."));
-                tooltipComponents.add(Component.literal("§e• Neutrales/Hostiles: §fMultiplicador 2.5x."));
-            }
+            case GREATBALL -> addMultiplierTooltip(tooltipComponents, "1.3x");
+            case SUPERBALL -> addMultiplierTooltip(tooltipComponents, "1.8x");
+            case ULTRABALL -> addMultiplierTooltip(tooltipComponents, "2.5x");
             case MASTERBALL -> {
-                tooltipComponents.add(Component.literal("§6Tier: Master Ball"));
-                tooltipComponents.add(Component.literal("§8-----------------"));
-                tooltipComponents.add(Component.literal("§b• Todos los Mobs: §fCaptura instantánea del 100%."));
+                tooltipComponents.add(Component.translatable("tooltip.pokecraft.ball.tier_master", this.getDescription())
+                        .withStyle(ChatFormatting.GOLD));
+                tooltipComponents.add(CapturedMobStats.separator());
+                tooltipComponents.add(ballLine(ChatFormatting.AQUA, "all", "all"));
             }
         }
 
         CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
         if (customData != null && customData.copyTag().contains("CapturedEntity")) {
             CompoundTag entityTag = customData.copyTag().getCompound("CapturedEntity");
-            tooltipComponents.add(Component.literal("§8-----------------"));
+            tooltipComponents.add(CapturedMobStats.separator());
             // Nombre, Modo (con su estado PVE/PVP), Salud, Armadura, Daño, efectos e ID: todo calculado de forma universal.
             CapturedMobStats.appendTooltip(tooltipComponents, entityTag, context, false);
         }
+    }
+
+    /** "Tier: <nombre de la bola> (Bonus: 1.3x)". El nombre sale del propio ítem, así que ya está traducido. */
+    private Component tierLine(String bonus) {
+        return Component.translatable("tooltip.pokecraft.ball.tier", this.getDescription(), bonus)
+                .withStyle(ChatFormatting.GRAY);
+    }
+
+    /** Great / Super / Ultra: pasivos siempre al 100 % y un multiplicador para neutrales y hostiles. */
+    private void addMultiplierTooltip(List<Component> tooltip, String multiplier) {
+        tooltip.add(tierLine(multiplier));
+        tooltip.add(CapturedMobStats.separator());
+        tooltip.add(ballLine(ChatFormatting.GREEN, "passive", "passive"));
+        tooltip.add(ballLine(ChatFormatting.YELLOW, "both", "both", multiplier));
+    }
+
+    /**
+     * Línea "• Etiqueta: texto". La etiqueta va en el color de la categoría y el texto en blanco.
+     * Claves: {@code tooltip.pokecraft.ball.<label>.label} y {@code tooltip.pokecraft.ball.<text>.text}
+     */
+    private static Component ballLine(ChatFormatting color, String label, String text, Object... textArgs) {
+        return Component.literal("• ").withStyle(color)
+                .append(Component.translatable("tooltip.pokecraft.ball." + label + ".label").withStyle(color))
+                .append(Component.literal(" "))
+                .append(Component.translatable("tooltip.pokecraft.ball." + text + ".text", textArgs)
+                        .withStyle(ChatFormatting.WHITE));
     }
 
     public static boolean attemptCatch(LivingEntity target, Player player, Tier tier, ItemStack thrownStack) {
