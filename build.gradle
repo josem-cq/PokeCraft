@@ -188,3 +188,6 @@ idea {
         downloadJavadoc = true
     }
 }
+
+// Regenera estructura/ProjectStructure.txt en cada `./gradlew build` (ver gradle/project-structure.gradle).
+apply from: 'gradle/project-structure.gradle'
