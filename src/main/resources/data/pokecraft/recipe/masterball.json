@@ -1,16 +1,10 @@
 {
-  "type": "minecraft:smithing_transform",
-  "template": {
-    "item": "minecraft:netherite_upgrade_smithing_template"
+  "type": "minecraft:crafting_shaped",
+  "pattern": [" N ", "SUS", " S "],
+  "key": {
+    "N": { "item": "minecraft:enchanted_golden_apple" },
+    "S": { "item": "minecraft:nether_star" },
+    "U": { "item": "pokecraft:ultraball" }
   },
-  "base": {
-    "item": "pokecraft:ultraball"
-  },
-  "addition": {
-    "item": "minecraft:nether_star"
-  },
-  "result": {
-    "id": "pokecraft:masterball",
-    "count": 1
-  }
+  "result": { "id": "pokecraft:masterball", "count": 1 }
 }

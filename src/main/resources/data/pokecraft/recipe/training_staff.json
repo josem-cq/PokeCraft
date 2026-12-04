@@ -1,8 +1,9 @@
 {
   "type": "minecraft:crafting_shaped",
-  "pattern": ["  B", " P ", "P  "],
+  "pattern": ["  B", " M ", "P  "],
   "key": {
     "P": { "item": "minecraft:stick" },
+    "M": { "item": "pokecraft:pocket_microcircuit" },
     "B": { "item": "pokecraft:pokeball" }
   },
   "result": { "id": "pokecraft:training_staff", "count": 1 }

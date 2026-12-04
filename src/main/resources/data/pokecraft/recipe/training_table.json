@@ -1,9 +1,7 @@
 {
   "type": "minecraft:crafting_shaped",
-  "pattern": ["IDI", "PBP", "PPP"],
+  "pattern": ["BB ", "PP ", "PP "],
   "key": {
-    "I": { "item": "minecraft:iron_ingot" },
-    "D": { "item": "minecraft:diamond" },
     "B": { "item": "pokecraft:pokeball" },
     "P": { "tag": "minecraft:planks" }
   },
