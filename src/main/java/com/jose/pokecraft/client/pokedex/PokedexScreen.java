@@ -10,14 +10,9 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.neoforged.neoforge.network.PacketDistributor;
-import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
  
@@ -35,22 +30,13 @@ import java.util.TreeSet;
  *  - Cuadrícula con scroll: nombre (cifrado si está bloqueado) y estadísticas compactas debajo.
  *  - Tooltip completo al pasar el ratón sobre un mob desbloqueado.
  *
- * Todo se filtra y ordena en memoria sobre una lista cacheada ({@link #filtered}) que solo se recalcula cuando
+ * Todo se filtra y ordena en memoria sobre una lista cacheada ({@link PokedexGrid}) que solo se recalcula cuando
  * cambia la pestaña, el texto, un filtro o el orden.
  */
 public class PokedexScreen extends Screen {
  
-    // Fuente de la mesa de encantamientos (alfabeto galáctico estándar).
-    private static final ResourceLocation ALT_FONT = ResourceLocation.withDefaultNamespace("alt");
-    private static final ResourceLocation HEART_SPRITE = ResourceLocation.withDefaultNamespace("hud/heart/full");
-    private static final ResourceLocation ARMOR_SPRITE = ResourceLocation.withDefaultNamespace("hud/armor_full");
  
-    private static final int CELL_H = 28;
-    private static final int TOGGLE_SIZE = 14;
-    private static final int MIN_CELL_W = 118;
     private static final int PAD = 8;
-    private static final int SCROLLBAR_W = 6;
-    private static final float STATS_SCALE = 0.72F;
     /** Ancho máximo de cada filtro de la segunda fila (se reduce si no caben todos) y separación entre ellos. */
     private static final int FILTER_MAX_W = 78;
     private static final int FILTER_GAP = 4;
@@ -60,11 +46,12 @@ public class PokedexScreen extends Screen {
     private final boolean creative;
     /** Inventario del jugador y cursor (variante de creativo y ítem del cursor); ver PokedexInventory. */
     private final PokedexInventory inv;
-    private final ItemStack swordIcon = new ItemStack(Items.IRON_SWORD);
     /** Se vuelve a pedir a MobCatalog en onDataUpdated(): al cambiar EntityConfig cambian las categorías de fortaleza. */
     private List<MobEntry> catalog;
     /** Barra de pestañas (ver PokedexTabs). */
     private final PokedexTabs tabs = new PokedexTabs();
+    /** Cuadrícula de mobs con su scroll (ver PokedexGrid). */
+    private final PokedexGrid grid;
  
     /** Filtros, criterio y dirección de orden (ver PokedexFilters). */
     private final PokedexFilters filters;
@@ -78,17 +65,11 @@ public class PokedexScreen extends Screen {
     /** Hay cambios hechos en esta sesión que aún no se han escrito al archivo. */
     private boolean unsaved = false;
  
-    /** Lista filtrada y ordenada de la pestaña actual (caché). */
-    private List<MobEntry> filtered = List.of();
     private int tabTotal = 0;
     private int tabUnlocked = 0;
-    private int scrollRow = 0;
-    private boolean draggingScrollbar = false;
  
     // Geometría calculada en init()
     private int panelX, panelY, panelW, panelH;
-    private int gridX, gridY, gridW, gridH;
-    private int cols = 1, cellW = MIN_CELL_W, visibleRows = 1;
  
     public PokedexScreen(Screen parent) {
         this(parent, false);
@@ -98,6 +79,7 @@ public class PokedexScreen extends Screen {
         super(Component.translatable("gui.pokecraft.pokedex"));
         this.parent = parent;
         this.creative = creative;
+        this.grid = new PokedexGrid(creative, this::canEdit, this::isUnlocked);
         this.catalog = MobCatalog.entries();
  
         // En creativo recoge el ítem que ya tuviera el cursor en el inventario creativo (ver PokedexInventory).
@@ -119,7 +101,7 @@ public class PokedexScreen extends Screen {
         if (saved != null) {
             filters.restore(saved);
             initialSearch = saved.search();
-            scrollRow = saved.scrollRow();
+            grid.setScrollRow(saved.scrollRow());
             tabs.selectKey(saved.tabKey());
         }
     }
@@ -204,14 +186,10 @@ public class PokedexScreen extends Screen {
             }).bounds(panelX + PAD + font.width(title) + 10, panelY + 3, saveW, 14).build());
         }
  
-        gridX = panelX + PAD;
-        gridY = rowB + 22;
-        gridW = panelW - 2 * PAD - SCROLLBAR_W - 2;
-        gridH = panelY + panelH - PAD - gridY;
-        cols = Math.max(1, gridW / MIN_CELL_W);
-        cellW = gridW / cols;
-        visibleRows = Math.max(1, gridH / CELL_H);
- 
+        int gridTop = rowB + 22;
+        grid.setBounds(panelX + PAD, gridTop, panelW - 2 * PAD - PokedexGrid.SCROLLBAR_W - 2,
+                panelY + panelH - PAD - gridTop);
+
         refresh(false);
     }
  
@@ -287,7 +265,7 @@ public class PokedexScreen extends Screen {
     /** Se llama al cerrar o reemplazar la pantalla (no al cambiar el tamaño de la ventana): guarda el estado. */
     @Override
     public void removed() {
-        PokedexSession.save(creative, filters.capture(tabs.activeKey(), searchBox == null ? initialSearch : searchBox.getValue(), scrollRow));
+        PokedexSession.save(creative, filters.capture(tabs.activeKey(), searchBox == null ? initialSearch : searchBox.getValue(), grid.scrollRow()));
         super.removed();
     }
 
@@ -332,23 +310,12 @@ public class PokedexScreen extends Screen {
         }
  
         result.sort(filters.comparator(this::isUnlocked));
-        filtered = result;
  
-        if (resetScroll) scrollRow = 0;
-        scrollRow = Mth.clamp(scrollRow, 0, maxScrollRow());
+        grid.setEntries(result, resetScroll);
     }
- 
-    private int totalRows() {
-        return (filtered.size() + cols - 1) / cols;
-    }
- 
-    private int maxScrollRow() {
-        return Math.max(0, totalRows() - visibleRows);
-    }
- 
+
     /** La pestaña activa cambió: se cierran los menús, se recolocan los filtros (Mod solo en Búsqueda) y se refiltra. */
     private void onTabChanged() {
-        scrollRow = 0;
         for (Dropdown<?> dropdown : visibleDropdowns()) dropdown.close();
         layoutFilters(panelY + 18 + 22);
         refresh(true);
@@ -384,15 +351,15 @@ public class PokedexScreen extends Screen {
             dropdown.renderButton(g, font, mouseX, mouseY);
         }
  
-        renderGrid(g, mouseX, mouseY);
+        grid.render(g, mouseX, mouseY, !creative && !searchBox.getValue().isBlank());
         if (creative) inv.render(g, mouseX, mouseY, openDropdown() == null);
  
         Dropdown<?> open = openDropdown();
         if (open != null) {
             open.renderPopup(g, font, mouseX, mouseY); // con un menú abierto no se muestran tooltips por debajo
         } else {
-            MobEntry hovered = entryAt(mouseX, mouseY);
-            if (hovered != null && toggleAt(mouseX, mouseY) != null) {
+            MobEntry hovered = grid.entryAt(mouseX, mouseY);
+            if (hovered != null && grid.toggleAt(mouseX, mouseY) != null) {
                 g.renderComponentTooltip(font, List.of(
                         Component.translatable("pokecraft.pokedex.toggle.title"),
                         Component.translatable("pokecraft.pokedex.toggle.hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
@@ -419,86 +386,6 @@ public class PokedexScreen extends Screen {
         return creative && inv.contains(mouseX, mouseY);
     }
  
-    private void renderGrid(GuiGraphics g, int mouseX, int mouseY) {
-        PokedexUi.inset(g, gridX - 1, gridY - 1, gridW + 2, gridH + 2, 0xFF2B2B2B);
- 
-        if (filtered.isEmpty()) {
-            Component message = Component.translatable("pokecraft.pokedex.empty");
-            g.drawCenteredString(font, message, gridX + gridW / 2, gridY + gridH / 2 - 8, 0xFFAAAAAA);
-            if (!creative && !searchBox.getValue().isBlank()) {
-                g.drawCenteredString(font, Component.translatable("pokecraft.pokedex.empty_search_hint"),
-                        gridX + gridW / 2, gridY + gridH / 2 + 4, 0xFF777777);
-            }
-            return;
-        }
- 
-        g.enableScissor(gridX, gridY, gridX + gridW, gridY + gridH);
-        int first = scrollRow * cols;
-        int last = Math.min(filtered.size(), first + visibleRows * cols);
-        for (int i = first; i < last; i++) {
-            int slot = i - first;
-            int cx = gridX + (slot % cols) * cellW;
-            int cy = gridY + (slot / cols) * CELL_H;
-            boolean hover = mouseX >= cx && mouseX < cx + cellW && mouseY >= cy && mouseY < cy + CELL_H
-                    && mouseX >= gridX && mouseX < gridX + gridW && mouseY >= gridY && mouseY < gridY + gridH;
-            renderCell(g, filtered.get(i), cx, cy, hover);
-        }
-        g.disableScissor();
- 
-        renderScrollbar(g);
-    }
- 
-    private void renderCell(GuiGraphics g, MobEntry entry, int x, int y, boolean hover) {
-        boolean unlocked = isUnlocked(entry);
-        g.fill(x + 1, y + 1, x + cellW - 1, y + CELL_H - 1, hover ? 0xFF5C5C6E : 0xFF444444);
- 
-        // Icono: huevo del mob si está desbloqueado (en creativo, el de depuración si no tiene); interrogación si no.
-        ItemStack shownIcon = creative ? entry.giveStack() : entry.icon();
-        if (unlocked && !shownIcon.isEmpty()) {
-            g.renderItem(shownIcon, x + 4, y + 6);
-        } else {
-            g.drawString(font, unlocked ? "·" : "?", x + 10, y + 10, 0xFF777777, false);
-        }
- 
-        int textX = x + 24;
-        int maxWidth = cellW - 28 - (canEdit() ? TOGGLE_SIZE + 4 : 0);
- 
-        if (canEdit()) renderToggle(g, entry, x + cellW - TOGGLE_SIZE - 4, y + 4);
- 
-        // El color de la categoría de fortaleza se muestra también con el mob bloqueado (ver censoredName).
-        Component name = unlocked ? entry.strength().colorize(entry.displayName()) : censoredName(entry);
-        FormattedCharSequence line = Language.getInstance().getVisualOrder(font.substrByWidth(name, maxWidth));
-        g.drawString(font, line, textX, y + 5, unlocked ? 0xFFFFFFFF : 0xFFAAAAAA, true);
- 
-        if (unlocked) {
-            drawCompactStats(g, entry, textX, y + 16);
-        } else {
-            drawScaled(g, Component.translatable("pokecraft.pokedex.locked"), textX, y + 16, 0xFF777777);
-        }
-    }
- 
-    private void renderToggle(GuiGraphics g, MobEntry entry, int x, int y) {
-        boolean enabled = EntityConfig.isEnabled(entry.id());
-        PokedexUi.inset(g, x, y, TOGGLE_SIZE, TOGGLE_SIZE, enabled ? 0xFF2E7D32 : 0xFF9E2A2A);
-        String letter = enabled ? "T" : "F";
-        g.drawString(font, letter, x + (TOGGLE_SIZE - font.width(letter)) / 2 + 1, y + 3, 0xFFFFFFFF, false);
-    }
- 
-    /** Entrada cuyo selector true/false está bajo el ratón (solo con permisos), o null. */
-    @Nullable
-    private MobEntry toggleAt(double mouseX, double mouseY) {
-        if (!canEdit()) return null;
-        MobEntry entry = entryAt(mouseX, mouseY);
-        if (entry == null) return null;
-        int col = (int) ((mouseX - gridX) / cellW);
-        int row = (int) ((mouseY - gridY) / CELL_H);
-        int cellX = gridX + col * cellW;
-        int cellY = gridY + row * CELL_H;
-        int tx = cellX + cellW - TOGGLE_SIZE - 4;
-        int ty = cellY + 4;
-        return mouseX >= tx && mouseX < tx + TOGGLE_SIZE && mouseY >= ty && mouseY < ty + TOGGLE_SIZE ? entry : null;
-    }
- 
     /** Cambia el valor en vivo (el servidor valida el permiso y lo reenvía a todos); "Guardar" lo escribe al archivo. */
     private void toggle(MobEntry entry) {
         boolean value = !EntityConfig.isEnabled(entry.id());
@@ -509,92 +396,10 @@ public class PokedexScreen extends Screen {
         onDataUpdated();
     }
  
-    /**
-     * Nombre de un mob bloqueado: su nombre real escrito con la fuente de la mesa de encantamientos, pintado con el
-     * color de su categoría de fortaleza (la categoría es visible aunque el mob no esté descubierto).
-     */
-    private static Component censoredName(MobEntry entry) {
-        return Component.literal(entry.sortName())
-                .withStyle(Style.EMPTY.withFont(ALT_FONT).withColor(entry.strength().color()));
-    }
- 
-    private void drawScaled(GuiGraphics g, Component text, int x, int y, int color) {
-        g.pose().pushPose();
-        g.pose().translate(x, y, 0);
-        g.pose().scale(STATS_SCALE, STATS_SCALE, 1.0F);
-        g.drawString(font, text, 0, 0, color, false);
-        g.pose().popPose();
-    }
- 
-    /** "Neutral  ❤4  🛡0  ⚔2" dibujado con los iconos vanilla (corazón, armadura, espada) a escala reducida. */
-    private void drawCompactStats(GuiGraphics g, MobEntry entry, int x, int y) {
-        g.pose().pushPose();
-        g.pose().translate(x, y, 0);
-        g.pose().scale(STATS_SCALE, STATS_SCALE, 1.0F);
- 
-        int cx = 0;
-        Component kind = entry.kind().label();
-        g.drawString(font, kind, cx, 0, 0xFFFFFFFF, false);
-        cx += font.width(kind) + 5;
- 
-        g.blitSprite(HEART_SPRITE, cx, -1, 9, 9);
-        cx += 10;
-        String hearts = PokedexTooltips.number(entry.hearts());
-        g.drawString(font, hearts, cx, 0, 0xFFFFFFFF, false);
-        cx += font.width(hearts) + 5;
- 
-        g.blitSprite(ARMOR_SPRITE, cx, -1, 9, 9);
-        cx += 10;
-        String shields = PokedexTooltips.number(entry.shields());
-        g.drawString(font, shields, cx, 0, 0xFFFFFFFF, false);
-        cx += font.width(shields) + 5;
- 
-        g.pose().pushPose();
-        g.pose().translate(cx, -1, 0);
-        g.pose().scale(9.0F / 16.0F, 9.0F / 16.0F, 1.0F);
-        g.renderItem(swordIcon, 0, 0);
-        g.pose().popPose();
-        cx += 10;
-        g.drawString(font, PokedexTooltips.number(entry.damage()), cx, 0, 0xFFFFFFFF, false);
- 
-        g.pose().popPose();
-    }
- 
-    private void renderScrollbar(GuiGraphics g) {
-        int trackX = gridX + gridW + 2;
-        g.fill(trackX, gridY, trackX + SCROLLBAR_W, gridY + gridH, 0xFF1A1A1A);
- 
-        int max = maxScrollRow();
-        if (max <= 0) {
-            g.fill(trackX, gridY, trackX + SCROLLBAR_W, gridY + gridH, 0xFF555555);
-            return;
-        }
-        int thumbH = scrollbarThumbHeight();
-        int thumbY = gridY + (int) ((gridH - thumbH) * (scrollRow / (float) max));
-        g.fill(trackX, thumbY, trackX + SCROLLBAR_W, thumbY + thumbH, 0xFF000000);
-        g.fill(trackX, thumbY, trackX + SCROLLBAR_W - 1, thumbY + thumbH - 1, 0xFFC6C6C6);
-        g.fill(trackX + 1, thumbY + 1, trackX + SCROLLBAR_W - 1, thumbY + thumbH - 1, 0xFF8B8B8B);
-    }
- 
-    private int scrollbarThumbHeight() {
-        return Math.max(16, (int) (gridH * (visibleRows / (float) Math.max(visibleRows, totalRows()))));
-    }
- 
     // ---------------------------------------------------------------------------------------------
     // Entrada
     // ---------------------------------------------------------------------------------------------
  
-    @Nullable
-    private MobEntry entryAt(double mouseX, double mouseY) {
-        if (mouseX < gridX || mouseX >= gridX + gridW || mouseY < gridY || mouseY >= gridY + gridH) return null;
-        int col = (int) ((mouseX - gridX) / cellW);
-        int row = (int) ((mouseY - gridY) / CELL_H);
-        if (col >= cols || row >= visibleRows) return null;
-        int index = (row + scrollRow) * cols + col;
-        return index >= 0 && index < filtered.size() ? filtered.get(index) : null;
-    }
- 
-
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         // 1. Con un menú abierto, él se queda con el clic (elige una casilla o se cierra).
@@ -611,7 +416,7 @@ public class PokedexScreen extends Screen {
  
         // 2b. Selector true/false de una entidad (operadores en creativo).
         if (button == 0) {
-            MobEntry toggled = toggleAt(mouseX, mouseY);
+            MobEntry toggled = grid.toggleAt(mouseX, mouseY);
             if (toggled != null) {
                 toggle(toggled);
                 return true;
@@ -620,7 +425,7 @@ public class PokedexScreen extends Screen {
  
         // 2c. Creativo: clic sobre una casilla de mob (huevo al cursor, descartar, acumular) o del inventario.
         if (creative) {
-            MobEntry cell = entryAt(mouseX, mouseY);
+            MobEntry cell = grid.entryAt(mouseX, mouseY);
             if (cell != null) {
                 inv.handleCreativeClick(cell, button);
                 return true;
@@ -639,15 +444,9 @@ public class PokedexScreen extends Screen {
             if (tabClick != PokedexTabs.Click.IGNORED) return true;
 
             // 4. Barra de desplazamiento.
-            int trackX = gridX + gridW + 2;
-            if (maxScrollRow() > 0 && mouseX >= trackX && mouseX < trackX + SCROLLBAR_W
-                    && mouseY >= gridY && mouseY < gridY + gridH) {
-                draggingScrollbar = true;
-                scrollToMouse(mouseY);
-                return true;
-            }
+            if (grid.mouseClicked(mouseX, mouseY)) return true;
         }
- 
+
         // Fuera de toda la interfaz: se suelta el ítem del cursor al mundo.
         if (!isInsideInterface(mouseX, mouseY)) {
             inv.dropCursorItem(button);
@@ -657,27 +456,17 @@ public class PokedexScreen extends Screen {
         return super.mouseClicked(mouseX, mouseY, button);
     }
  
-    private void scrollToMouse(double mouseY) {
-        int max = maxScrollRow();
-        int thumbH = scrollbarThumbHeight();
-        double fraction = (mouseY - gridY - thumbH / 2.0) / Math.max(1, gridH - thumbH);
-        scrollRow = Mth.clamp((int) Math.round(fraction * max), 0, max);
-    }
- 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         if (inv.onDrag(mouseX, mouseY)) return true;
-        if (draggingScrollbar) {
-            scrollToMouse(mouseY);
-            return true;
-        }
+        if (grid.mouseDragged(mouseY)) return true;
         return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
     }
  
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         if (inv.onRelease(button)) return true;
-        draggingScrollbar = false;
+        grid.mouseReleased();
         return super.mouseReleased(mouseX, mouseY, button);
     }
  
@@ -689,7 +478,7 @@ public class PokedexScreen extends Screen {
             return true;
         }
         if (tabs.mouseScrolled(mouseX, mouseY, scrollY)) return true;
-        scrollRow = Mth.clamp(scrollRow - (int) Math.signum(scrollY), 0, maxScrollRow());
+        grid.mouseScrolled(scrollY);
         return true;
     }
  
