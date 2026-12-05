@@ -51,6 +51,7 @@ PokeCraft/
 │       │               │   │   ├── ClientPokedexData.java
 │       │               │   │   ├── ClientPokedexHandler.java
 │       │               │   │   ├── Dropdown.java
+│       │               │   │   ├── FilterClearButton.java
 │       │               │   │   ├── LockState.java
 │       │               │   │   ├── MobCatalog.java
 │       │               │   │   ├── MobEntry.java
@@ -59,6 +60,7 @@ PokeCraft/
 │       │               │   │   ├── PokedexInventory.java
 │       │               │   │   ├── PokedexScreen.java
 │       │               │   │   ├── PokedexSession.java
+│       │               │   │   ├── PokedexTabs.java
 │       │               │   │   ├── PokedexTooltips.java
 │       │               │   │   ├── PokedexUi.java
 │       │               │   │   └── SortKey.java

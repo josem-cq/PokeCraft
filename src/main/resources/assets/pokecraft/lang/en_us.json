@@ -146,6 +146,7 @@
   "pokecraft.pokedex.tab.others": "Others",
   "pokecraft.pokedex.tab.others_hint": "Entities without a spawn egg",
   "pokecraft.pokedex.filter.enabled": "Active",
+  "pokecraft.pokedex.filter.clear": "Clear filters",
   "pokecraft.pokedex.enabled.true": "true",
   "pokecraft.pokedex.enabled.false": "false",
   "pokecraft.pokedex.save": "Save",

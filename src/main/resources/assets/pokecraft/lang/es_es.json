@@ -89,6 +89,7 @@
   "pokecraft.pokedex.tab.others": "Otros",
   "pokecraft.pokedex.tab.others_hint": "Entidades sin huevo de aparición",
   "pokecraft.pokedex.filter.enabled": "Activo",
+  "pokecraft.pokedex.filter.clear": "Limpiar filtros",
   "pokecraft.pokedex.enabled.true": "true",
   "pokecraft.pokedex.enabled.false": "false",
   "pokecraft.pokedex.save": "Guardar",

@@ -23,7 +23,6 @@ import org.lwjgl.glfw.GLFW;
  
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -49,30 +48,12 @@ public class PokedexScreen extends Screen {
     private static final int CELL_H = 28;
     private static final int TOGGLE_SIZE = 14;
     private static final int MIN_CELL_W = 118;
-    private static final int TAB_W = 28;
-    /** Clave de la pestaña "Otros" (entidades sin huevo, solo creativo). */
-    private static final String OTHERS_KEY = "#others";
-    private static final int TAB_H = 22;
     private static final int PAD = 8;
     private static final int SCROLLBAR_W = 6;
     private static final float STATS_SCALE = 0.72F;
     /** Ancho máximo de cada filtro de la segunda fila (se reduce si no caben todos) y separación entre ellos. */
     private static final int FILTER_MAX_W = 78;
     private static final int FILTER_GAP = 4;
- 
-    /**
-     * Pestaña con el icono de la pestaña de creativo correspondiente (la Búsqueda lleva una brújula). El nombre del mod
-     * (y el de la pestaña de creativo si el mod tiene varias) va en el tooltip.
-     */
-    private record Tab(@Nullable String key, ItemStack icon, List<Component> tooltip) {
-        boolean isSearch() {
-            return key == null;
-        }
- 
-        boolean isOthers() {
-            return OTHERS_KEY.equals(key);
-        }
-    }
  
     private final Screen parent;
     /** Variante de creativo: todo desbloqueado, sin datos de registro y los clics entregan huevos al cursor. */
@@ -82,13 +63,12 @@ public class PokedexScreen extends Screen {
     private final ItemStack swordIcon = new ItemStack(Items.IRON_SWORD);
     /** Se vuelve a pedir a MobCatalog en onDataUpdated(): al cambiar EntityConfig cambian las categorías de fortaleza. */
     private List<MobEntry> catalog;
-    private final List<Tab> tabs = new ArrayList<>();
+    /** Barra de pestañas (ver PokedexTabs). */
+    private final PokedexTabs tabs = new PokedexTabs();
  
     /** Filtros, criterio y dirección de orden (ver PokedexFilters). */
     private final PokedexFilters filters;
  
-    private int activeTab = 0;
-    private int tabScroll = 0;
  
     private EditBox searchBox;
     /** Texto de búsqueda con el que se abre la pantalla (el guardado de la sesión, o vacío). */
@@ -140,12 +120,7 @@ public class PokedexScreen extends Screen {
             filters.restore(saved);
             initialSearch = saved.search();
             scrollRow = saved.scrollRow();
-            for (int i = 0; i < tabs.size(); i++) {
-                if (java.util.Objects.equals(saved.tabKey(), tabs.get(i).key())) {
-                    activeTab = i;
-                    break;
-                }
-            }
+            tabs.selectKey(saved.tabKey());
         }
     }
  
@@ -166,55 +141,9 @@ public class PokedexScreen extends Screen {
  
     /** Reconstruye las pestañas según lo que hay que mostrar (la configuración puede cambiar en vivo). */
     private void rebuildTabs() {
-        String previous = tabs.isEmpty() || activeTab >= tabs.size() ? null : tabs.get(activeTab).key();
-        tabs.clear();
-        tabs.add(new Tab(null, new ItemStack(Items.COMPASS),
-                List.of(Component.translatable("pokecraft.pokedex.tab.search"))));
- 
-        Set<String> usedKeys = new HashSet<>();
-        boolean anyOthers = false;
-        for (MobEntry entry : catalog) {
-            if (!isVisible(entry)) continue;
-            if (creative && !entry.hasEgg()) anyOthers = true;
-            else usedKeys.add(entry.tabKey());
-        }
- 
-        List<MobCatalog.TabInfo> infos = new ArrayList<>();
-        for (MobCatalog.TabInfo info : MobCatalog.tabs()) {
-            if (usedKeys.contains(info.key())) infos.add(info);
-        }
-        java.util.Map<String, Integer> perMod = new java.util.HashMap<>();
-        for (MobCatalog.TabInfo info : infos) perMod.merge(info.namespace(), 1, Integer::sum);
- 
-        for (MobCatalog.TabInfo info : infos) {
-            List<Component> tooltip = new ArrayList<>();
-            if (perMod.get(info.namespace()) > 1) {
-                tooltip.add(info.name().copy().withStyle(ChatFormatting.WHITE));
-                tooltip.add(Component.literal(MobCatalog.modName(info.namespace())).withStyle(ChatFormatting.GRAY));
-            } else {
-                tooltip.add(Component.literal(MobCatalog.modName(info.namespace())));
-            }
-            tabs.add(new Tab(info.key(), info.icon(), tooltip));
-        }
- 
-        // "Otros": entidades sin huevo (depuración). Sin permisos solo aparece si hay alguna activa.
-        if (creative && (anyOthers || canEdit())) {
-            tabs.add(new Tab(OTHERS_KEY, new ItemStack(Items.BARRIER), List.of(
-                    Component.translatable("pokecraft.pokedex.tab.others"),
-                    Component.translatable("pokecraft.pokedex.tab.others_hint").withStyle(ChatFormatting.GRAY))));
-        }
- 
-        activeTab = 0;
-        if (previous != null) {
-            for (int i = 0; i < tabs.size(); i++) {
-                if (previous.equals(tabs.get(i).key())) {
-                    activeTab = i;
-                    break;
-                }
-            }
-        }
+        tabs.rebuild(catalog, creative, canEdit(), this::isVisible);
     }
- 
+
     // ---------------------------------------------------------------------------------------------
     // Ciclo de vida
     // ---------------------------------------------------------------------------------------------
@@ -225,15 +154,17 @@ public class PokedexScreen extends Screen {
         panelX = (width - panelW) / 2;
         if (creative) {
             // La PokéDex sube y deja sitio debajo para el inventario del jugador (27 slots + hotbar).
-            panelH = Mth.clamp(height - TAB_H - PokedexInventory.INV_GAP - PokedexInventory.INV_H - 12, 120, 260);
-            int total = TAB_H + panelH + PokedexInventory.INV_GAP + PokedexInventory.INV_H;
-            panelY = Math.max(4, (height - total) / 2) + TAB_H;
+            panelH = Mth.clamp(height - PokedexTabs.TAB_H - PokedexInventory.INV_GAP - PokedexInventory.INV_H - 12, 120, 260);
+            int total = PokedexTabs.TAB_H + panelH + PokedexInventory.INV_GAP + PokedexInventory.INV_H;
+            panelY = Math.max(4, (height - total) / 2) + PokedexTabs.TAB_H;
             inv.setOrigin((width - PokedexInventory.INV_W) / 2, panelY + panelH + PokedexInventory.INV_GAP);
         } else {
             panelH = Mth.clamp(height - 56, 190, 260);
-            panelY = Mth.clamp((height - panelH) / 2 + 10, TAB_H + 4, Math.max(TAB_H + 4, height - panelH - 4));
+            panelY = Mth.clamp((height - panelH) / 2 + 10, PokedexTabs.TAB_H + 4, Math.max(PokedexTabs.TAB_H + 4, height - panelH - 4));
         }
  
+        tabs.setBounds(panelX, panelY, panelW);
+
         int rowA = panelY + 18;
         int rowB = rowA + 22;
         int directionW = 44;
@@ -257,6 +188,11 @@ public class PokedexScreen extends Screen {
         }).bounds(panelX + panelW - PAD - directionW, rowA, directionW, 16).build());
  
         layoutFilters(rowB);
+        addRenderableWidget(new FilterClearButton(panelX + panelW - PAD - FilterClearButton.SIZE, rowB, () -> {
+            filters.clearFilters();
+            for (Dropdown<?> dropdown : visibleDropdowns()) dropdown.close();
+            refresh(true);
+        }));
  
         saveButton = null;
         if (canEdit()) {
@@ -285,7 +221,8 @@ public class PokedexScreen extends Screen {
      */
     private void layoutFilters(int rowB) {
         List<Dropdown<?>> filters = visibleFilters();
-        int available = panelW - 2 * PAD;
+        // A la derecha de los filtros queda el botón de limpiar filtros.
+        int available = panelW - 2 * PAD - FilterClearButton.SIZE - FILTER_GAP;
         int fw = Math.min(FILTER_MAX_W, (available - FILTER_GAP * (filters.size() - 1)) / filters.size());
         int fx = panelX + PAD;
         for (Dropdown<?> filter : filters) {
@@ -299,7 +236,7 @@ public class PokedexScreen extends Screen {
         List<Dropdown<?>> list = new ArrayList<>();
         list.add(filters.kind);
         list.add(filters.strength);
-        if (tabs.get(activeTab).isSearch()) list.add(filters.mod);
+        if (tabs.active().isSearch()) list.add(filters.mod);
         if (!creative) list.add(filters.state);
         else if (canEdit()) list.add(filters.enabled);
         return list;
@@ -350,7 +287,7 @@ public class PokedexScreen extends Screen {
     /** Se llama al cerrar o reemplazar la pantalla (no al cambiar el tamaño de la ventana): guarda el estado. */
     @Override
     public void removed() {
-        PokedexSession.save(creative, filters.capture(tabs.get(activeTab).key(), searchBox == null ? initialSearch : searchBox.getValue(), scrollRow));
+        PokedexSession.save(creative, filters.capture(tabs.activeKey(), searchBox == null ? initialSearch : searchBox.getValue(), scrollRow));
         super.removed();
     }
 
@@ -364,14 +301,14 @@ public class PokedexScreen extends Screen {
     // ---------------------------------------------------------------------------------------------
  
     private void refresh(boolean resetScroll) {
-        Tab tab = tabs.get(activeTab);
+        PokedexTabs.Tab tab = tabs.active();
  
         // Totales de la pestaña (sin filtros) para el contador "Registrados".
         tabTotal = 0;
         tabUnlocked = 0;
         List<MobEntry> source = new ArrayList<>();
         for (MobEntry entry : catalog) {
-            if (!isVisible(entry) || !inTab(tab, entry)) continue;
+            if (!isVisible(entry) || !tab.accepts(entry, creative)) continue;
             source.add(entry);
             tabTotal++;
             if (isUnlocked(entry)) tabUnlocked++;
@@ -401,13 +338,6 @@ public class PokedexScreen extends Screen {
         scrollRow = Mth.clamp(scrollRow, 0, maxScrollRow());
     }
  
-    private boolean inTab(Tab tab, MobEntry entry) {
-        if (tab.isSearch()) return true;
-        if (tab.isOthers()) return !entry.hasEgg();
-        // En creativo las pestañas normales solo tienen entidades con huevo; las demás van a "Otros".
-        return entry.tabKey().equals(tab.key()) && (!creative || entry.hasEgg());
-    }
- 
     private int totalRows() {
         return (filtered.size() + cols - 1) / cols;
     }
@@ -416,29 +346,20 @@ public class PokedexScreen extends Screen {
         return Math.max(0, totalRows() - visibleRows);
     }
  
-    private void selectTab(int index) {
-        if (index == activeTab) return;
-        activeTab = index;
+    /** La pestaña activa cambió: se cierran los menús, se recolocan los filtros (Mod solo en Búsqueda) y se refiltra. */
+    private void onTabChanged() {
         scrollRow = 0;
         for (Dropdown<?> dropdown : visibleDropdowns()) dropdown.close();
         layoutFilters(panelY + 18 + 22);
         refresh(true);
     }
- 
+
     // ---------------------------------------------------------------------------------------------
     // Dibujo
     // ---------------------------------------------------------------------------------------------
  
-    private int tabAreaX() {
-        return panelX + 16;
-    }
- 
-    private int visibleTabCount() {
-        return Math.max(1, (panelW - 32) / TAB_W);
-    }
- 
     private int tabY() {
-        return panelY - TAB_H;
+        return panelY - PokedexTabs.TAB_H;
     }
  
     /** Fondo + panel + pestañas. Se pinta aquí para quedar DEBAJO de los widgets (Screen.render llama a esto primero). */
@@ -446,41 +367,13 @@ public class PokedexScreen extends Screen {
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(g, mouseX, mouseY, partialTick);
         PokedexUi.raised(g, panelX, panelY, panelW, panelH, PokedexUi.PANEL_FILL);
-        renderTabs(g, mouseX, mouseY);
+        tabs.render(g, font, mouseX, mouseY);
  
         g.drawString(font, title, panelX + PAD, panelY + 6, PokedexUi.TEXT_DARK, false);
         Component counter = creative
                 ? Component.translatable("pokecraft.pokedex.creative_count", tabTotal)
                 : Component.translatable("pokecraft.pokedex.registered_count", tabUnlocked, tabTotal);
         g.drawString(font, counter, panelX + panelW - PAD - font.width(counter), panelY + 6, PokedexUi.TEXT_DARK, false);
-    }
- 
-    private void renderTabs(GuiGraphics g, int mouseX, int mouseY) {
-        int visible = visibleTabCount();
-        tabScroll = Mth.clamp(tabScroll, 0, Math.max(0, tabs.size() - visible));
- 
-        for (int i = 0; i < visible; i++) {
-            int index = i + tabScroll;
-            if (index >= tabs.size()) break;
-            int x = tabAreaX() + i * TAB_W;
-            boolean active = index == activeTab;
-            boolean hover = mouseX >= x && mouseX < x + TAB_W && mouseY >= tabY() && mouseY < tabY() + TAB_H;
- 
-            // La pestaña activa baja 2 px para tapar el borde superior del panel y fundirse con él.
-            int top = active ? tabY() : tabY() + 3;
-            int bottom = active ? panelY + 2 : panelY;
-            g.fill(x, top, x + TAB_W, bottom, 0xFF000000);
-            g.fill(x + 1, top + 1, x + TAB_W - 1, bottom, 0xFFFFFFFF);
-            g.fill(x + 2, top + 2, x + TAB_W - 2, bottom, active ? PokedexUi.PANEL_FILL : (hover ? 0xFFA6A6A6 : 0xFF8B8B8B));
- 
-            g.renderItem(tabs.get(index).icon(), x + (TAB_W - 16) / 2, top + (active ? 4 : 2));
-        }
- 
-        // Flechas de desplazamiento de pestañas
-        boolean canLeft = tabScroll > 0;
-        boolean canRight = tabScroll + visible < tabs.size();
-        g.drawString(font, "<", panelX + 5, tabY() + 10, canLeft ? 0xFFFFFFFF : 0xFF606060, true);
-        g.drawString(font, ">", panelX + panelW - 11, tabY() + 10, canRight ? 0xFFFFFFFF : 0xFF606060, true);
     }
  
     @Override
@@ -507,7 +400,7 @@ public class PokedexScreen extends Screen {
                 g.renderComponentTooltip(font, PokedexTooltips.build(hovered, creative), mouseX, mouseY);
             } else {
                 ItemStack hoveredItem = creative ? inv.stackAt(mouseX, mouseY) : ItemStack.EMPTY;
-                Tab tab = tabAtMouse(mouseX, mouseY);
+                PokedexTabs.Tab tab = tabs.tabAt(mouseX, mouseY);
                 if (!hoveredItem.isEmpty()) g.renderTooltip(font, hoveredItem, mouseX, mouseY);
                 else if (tab != null) g.renderComponentTooltip(font, tab.tooltip(), mouseX, mouseY);
             }
@@ -701,15 +594,7 @@ public class PokedexScreen extends Screen {
         return index >= 0 && index < filtered.size() ? filtered.get(index) : null;
     }
  
-    @Nullable
-    private Tab tabAtMouse(double mouseX, double mouseY) {
-        if (mouseY < tabY() || mouseY >= panelY) return null;
-        int slot = (int) ((mouseX - tabAreaX()) / TAB_W);
-        if (mouseX < tabAreaX() || slot < 0 || slot >= visibleTabCount()) return null;
-        int index = slot + tabScroll;
-        return index < tabs.size() ? tabs.get(index) : null;
-    }
- 
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         // 1. Con un menú abierto, él se queda con el clic (elige una casilla o se cierra).
@@ -749,22 +634,10 @@ public class PokedexScreen extends Screen {
  
         if (button == 0) {
             // 3. Pestañas y sus flechas.
-            if (mouseY >= tabY() && mouseY < panelY) {
-                if (mouseX >= panelX && mouseX < panelX + 16) {
-                    tabScroll = Math.max(0, tabScroll - 1);
-                    return true;
-                }
-                if (mouseX >= panelX + panelW - 16 && mouseX < panelX + panelW) {
-                    tabScroll = Math.min(Math.max(0, tabs.size() - visibleTabCount()), tabScroll + 1);
-                    return true;
-                }
-                int slot = (int) ((mouseX - tabAreaX()) / TAB_W);
-                if (mouseX >= tabAreaX() && slot >= 0 && slot < visibleTabCount() && slot + tabScroll < tabs.size()) {
-                    selectTab(slot + tabScroll);
-                    return true;
-                }
-            }
- 
+            PokedexTabs.Click tabClick = tabs.mouseClicked(mouseX, mouseY);
+            if (tabClick == PokedexTabs.Click.CHANGED) onTabChanged();
+            if (tabClick != PokedexTabs.Click.IGNORED) return true;
+
             // 4. Barra de desplazamiento.
             int trackX = gridX + gridW + 2;
             if (maxScrollRow() > 0 && mouseX >= trackX && mouseX < trackX + SCROLLBAR_W
@@ -815,10 +688,7 @@ public class PokedexScreen extends Screen {
             open.mouseScrolled(mouseX, mouseY, scrollY);
             return true;
         }
-        if (mouseY >= tabY() && mouseY < panelY) {
-            tabScroll = Mth.clamp(tabScroll - (int) Math.signum(scrollY), 0, Math.max(0, tabs.size() - visibleTabCount()));
-            return true;
-        }
+        if (tabs.mouseScrolled(mouseX, mouseY, scrollY)) return true;
         scrollRow = Mth.clamp(scrollRow - (int) Math.signum(scrollY), 0, maxScrollRow());
         return true;
     }

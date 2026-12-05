@@ -92,6 +92,11 @@ public class Dropdown<T> {
         selected.addAll(multi ? valid : valid.subList(0, 1));
     }
 
+    /** Quita toda la selección sin disparar onChange. */
+    public void clear() {
+        selected.clear();
+    }
+
     public boolean isOpen() {
         return open;
     }

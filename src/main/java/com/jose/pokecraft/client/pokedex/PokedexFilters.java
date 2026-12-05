@@ -60,6 +60,15 @@ final class PokedexFilters {
         sort.select(SortKey.NAME);
     }
 
+    /** Deja todos los filtros sin selección (el orden no cambia). */
+    void clearFilters() {
+        kind.clear();
+        strength.clear();
+        mod.clear();
+        state.clear();
+        enabled.clear();
+    }
+
     /** Si la entrada pasa todos los filtros (el texto de búsqueda y la pestaña los aplica la pantalla). */
     boolean matches(MobEntry entry, boolean unlocked, boolean searchTab, boolean canEdit) {
         if (!kind.selected().isEmpty() && !kind.selected().contains(entry.kind())) return false;
