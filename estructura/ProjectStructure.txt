@@ -51,11 +51,14 @@ PokeCraft/
 │       │               │   │   ├── ClientPokedexData.java
 │       │               │   │   ├── ClientPokedexHandler.java
 │       │               │   │   ├── Dropdown.java
+│       │               │   │   ├── LockState.java
 │       │               │   │   ├── MobCatalog.java
 │       │               │   │   ├── MobEntry.java
 │       │               │   │   ├── PokedexButton.java
 │       │               │   │   ├── PokedexScreen.java
-│       │               │   │   └── PokedexUi.java
+│       │               │   │   ├── PokedexTooltips.java
+│       │               │   │   ├── PokedexUi.java
+│       │               │   │   └── SortKey.java
 │       │               │   ├── renderer/
 │       │               │   │   ├── MobJarRenderer.java
 │       │               │   │   ├── MobJarRenderer.java_bugs.txt

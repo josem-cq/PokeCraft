@@ -69,38 +69,6 @@ public class PokedexScreen extends Screen {
     private static final int INV_H = 7 + 3 * 18 + 4 + 18 + 7;
     private static final int INV_GAP = 6;
  
-    public enum LockState {
-        LOCKED("locked"), UNLOCKED("unlocked");
- 
-        private final String key;
- 
-        LockState(String key) {
-            this.key = key;
-        }
- 
-        Component label() {
-            return Component.translatable("pokecraft.pokedex.state." + key);
-        }
-    }
- 
-    public enum SortKey {
-        NAME("name", false), KIND("kind", false), MOD("mod", false), STATE("state", false),
-        HEALTH("health", true), ARMOR("armor", true), DAMAGE("damage", true), DISCOVERED("discovered", true);
- 
-        private final String key;
-        /** Los criterios que usan datos del mob dejan siempre los bloqueados al final, sin revelar su orden. */
-        private final boolean lockedLast;
- 
-        SortKey(String key, boolean lockedLast) {
-            this.key = key;
-            this.lockedLast = lockedLast;
-        }
- 
-        Component label() {
-            return Component.translatable("pokecraft.pokedex.sort." + key);
-        }
-    }
- 
     /**
      * Pestaña con el icono de la pestaña de creativo correspondiente (la Búsqueda lleva una brújula). El nombre del mod
      * (y el de la pestaña de creativo si el mod tiene varias) va en el tooltip.
@@ -508,7 +476,7 @@ public class PokedexScreen extends Screen {
         };
         if (!ascending) inner = inner.reversed();
  
-        if (key.lockedLast) {
+        if (key.lockedLast()) {
             Comparator<MobEntry> unlockedFirst = Comparator.comparingInt(e -> isUnlocked(e) ? 0 : 1);
             return unlockedFirst.thenComparing(inner).thenComparing(byName);
         }
@@ -611,7 +579,7 @@ public class PokedexScreen extends Screen {
                         Component.translatable("pokecraft.pokedex.toggle.title"),
                         Component.translatable("pokecraft.pokedex.toggle.hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
             } else if (hovered != null) {
-                g.renderComponentTooltip(font, buildTooltip(hovered), mouseX, mouseY);
+                g.renderComponentTooltip(font, PokedexTooltips.build(hovered, creative), mouseX, mouseY);
             } else {
                 ItemStack hoveredItem = creative ? inventoryStackAt(mouseX, mouseY) : ItemStack.EMPTY;
                 Tab tab = tabAtMouse(mouseX, mouseY);
@@ -1063,13 +1031,13 @@ public class PokedexScreen extends Screen {
  
         g.blitSprite(HEART_SPRITE, cx, -1, 9, 9);
         cx += 10;
-        String hearts = number(entry.hearts());
+        String hearts = PokedexTooltips.number(entry.hearts());
         g.drawString(font, hearts, cx, 0, 0xFFFFFFFF, false);
         cx += font.width(hearts) + 5;
  
         g.blitSprite(ARMOR_SPRITE, cx, -1, 9, 9);
         cx += 10;
-        String shields = number(entry.shields());
+        String shields = PokedexTooltips.number(entry.shields());
         g.drawString(font, shields, cx, 0, 0xFFFFFFFF, false);
         cx += font.width(shields) + 5;
  
@@ -1079,7 +1047,7 @@ public class PokedexScreen extends Screen {
         g.renderItem(swordIcon, 0, 0);
         g.pose().popPose();
         cx += 10;
-        g.drawString(font, number(entry.damage()), cx, 0, 0xFFFFFFFF, false);
+        g.drawString(font, PokedexTooltips.number(entry.damage()), cx, 0, 0xFFFFFFFF, false);
  
         g.pose().popPose();
     }
@@ -1102,79 +1070,6 @@ public class PokedexScreen extends Screen {
  
     private int scrollbarThumbHeight() {
         return Math.max(16, (int) (gridH * (visibleRows / (float) Math.max(visibleRows, totalRows()))));
-    }
- 
-    // ---------------------------------------------------------------------------------------------
-    // Tooltip detallado
-    // ---------------------------------------------------------------------------------------------
- 
-    private List<Component> buildTooltip(MobEntry entry) {
-        List<Component> lines = new ArrayList<>();
-        ClientPokedexData.Discovery discovery = creative ? null : ClientPokedexData.get(entry.id());
- 
-        if (!creative && discovery == null) {
-            // Bloqueado: no se revela nada del mob.
-            lines.add(Component.translatable("pokecraft.pokedex.locked").withStyle(ChatFormatting.GRAY));
-            // La categoría ya se ve en el color del nombre, así que mostrarla aquí no revela nada más.
-            lines.add(Component.translatable("pokecraft.pokedex.tooltip.strength", entry.strength().label()).withStyle(ChatFormatting.GRAY));
-            lines.add(Component.translatable("pokecraft.pokedex.locked_hint").withStyle(ChatFormatting.DARK_GRAY));
-            return lines;
-        }
- 
-        lines.add(entry.strength().colorize(entry.displayName()).withStyle(ChatFormatting.BOLD));
-        lines.add(Component.translatable("pokecraft.pokedex.tooltip.kind", entry.kind().label()).withStyle(ChatFormatting.GRAY));
-        lines.add(Component.translatable("pokecraft.pokedex.tooltip.mod", MobCatalog.modName(entry.namespace())).withStyle(ChatFormatting.GRAY));
-        lines.add(Component.translatable("pokecraft.pokedex.tooltip.strength", entry.strength().label()).withStyle(ChatFormatting.GRAY));
-        lines.add(Component.translatable("pokecraft.pokedex.tooltip.strength_score", number((float) entry.strengthScore())).withStyle(ChatFormatting.GRAY));
-        lines.add(Component.empty());
-        lines.add(Component.translatable("pokecraft.pokedex.tooltip.health", number(entry.health()), number(entry.hearts()))
-                .withStyle(ChatFormatting.RED));
-        lines.add(Component.translatable("pokecraft.pokedex.tooltip.armor", number(entry.armor()), number(entry.shields()))
-                .withStyle(ChatFormatting.AQUA));
-        lines.add(Component.translatable("pokecraft.pokedex.tooltip.damage", number(entry.damage()))
-                .withStyle(ChatFormatting.GOLD));
-        // En creativo no hay "primer registro": se omiten lugar, dimensión y fecha.
-        if (creative) return lines;
- 
-        lines.add(Component.empty());
-        lines.add(Component.translatable("pokecraft.pokedex.tooltip.registered").withStyle(ChatFormatting.YELLOW));
-        lines.add(Component.translatable("pokecraft.pokedex.tooltip.position", discovery.x(), discovery.y(), discovery.z())
-                .withStyle(ChatFormatting.GRAY));
-        lines.add(Component.translatable("pokecraft.pokedex.tooltip.dimension", dimensionName(discovery.dimension()))
-                .withStyle(ChatFormatting.GRAY));
-        lines.add(Component.translatable("pokecraft.pokedex.tooltip.date", day(discovery.dayTime()), clock(discovery.dayTime()))
-                .withStyle(ChatFormatting.GRAY));
-        return lines;
-    }
- 
-    private static Component dimensionName(ResourceLocation dimension) {
-        String id = dimension.toString();
-        return switch (id) {
-            case "minecraft:overworld" -> Component.translatable("pokecraft.pokedex.dim.overworld");
-            case "minecraft:the_nether" -> Component.translatable("pokecraft.pokedex.dim.the_nether");
-            case "minecraft:the_end" -> Component.translatable("pokecraft.pokedex.dim.the_end");
-            default -> Component.literal(id);
-        };
-    }
- 
-    /** Día de juego (empieza en 1). */
-    private static long day(long dayTime) {
-        return Math.max(0L, dayTime) / 24000L + 1L;
-    }
- 
-    /** Hora del reloj del juego: el tick 0 del día es las 06:00. */
-    private static String clock(long dayTime) {
-        long t = Math.floorMod(dayTime, 24000L);
-        long hour = (t / 1000L + 6L) % 24L;
-        long minute = (t % 1000L) * 60L / 1000L;
-        return String.format(Locale.ROOT, "%02d:%02d", hour, minute);
-    }
- 
-    /** 4 -> "4", 2.5 -> "2.5". */
-    private static String number(float value) {
-        float rounded = Math.round(value);
-        if (Math.abs(value - rounded) < 0.05F) return Integer.toString((int) rounded);
-        return String.format(Locale.ROOT, "%.1f", value);
     }
  
     // ---------------------------------------------------------------------------------------------
