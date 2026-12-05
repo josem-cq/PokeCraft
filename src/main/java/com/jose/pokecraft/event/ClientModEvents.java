@@ -3,6 +3,7 @@ package com.jose.pokecraft.event;
 import com.jose.pokecraft.PokeCraftMod;
 import com.jose.pokecraft.client.hud.ModeStatusOverlay;
 import com.jose.pokecraft.client.renderer.MobJarRenderer;
+import com.jose.pokecraft.client.renderer.TrainingStaffClientExtensions;
 import com.jose.pokecraft.client.renderer.TrainingStaffRenderer;
 import com.jose.pokecraft.client.screen.TrainingTableScreen;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
@@ -16,8 +17,10 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 
-@EventBusSubscriber(modid = PokeCraftMod.MOD_ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
+// Sin "bus": NeoForge detecta solo que estos eventos son del bus de mod (el parámetro está obsoleto en 1.21.1).
+@EventBusSubscriber(modid = PokeCraftMod.MOD_ID, value = Dist.CLIENT)
 public class ClientModEvents {
 
     @SubscribeEvent
@@ -37,6 +40,12 @@ public class ClientModEvents {
     @SubscribeEvent
     public static void registerAdditionalModels(ModelEvent.RegisterAdditional event) {
         TrainingStaffRenderer.registerModels(event);
+    }
+
+    /** Renderer propio (pokebola flotante animada) y pose de brazo del Bastón de Entrenamiento. */
+    @SubscribeEvent
+    public static void registerClientExtensions(RegisterClientExtensionsEvent event) {
+        event.registerItem(new TrainingStaffClientExtensions(), PokeCraftMod.TRAINING_STAFF.get());
     }
 
     /** Pantalla de la Mesa de Entrenamiento. */

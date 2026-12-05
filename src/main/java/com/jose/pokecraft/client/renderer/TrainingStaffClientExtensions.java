@@ -11,7 +11,7 @@ import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 /**
  * Conecta un ítem con su renderer propio y su pose de brazo (solo cliente).
  *
- * Un ítem declara "mis extensiones de cliente son éstas" en su método initializeClient (ver TrainingStaffItem).
+ * Se registra para el Bastón de Entrenamiento en RegisterClientExtensionsEvent (ver ClientModEvents).
  * Cuando el juego va a dibujar el ítem y su modelo es "builtin/entity", le pregunta a
  * esta clase quién lo dibuja: getCustomRenderer() devuelve TrainingStaffRenderer.
  *
