@@ -76,6 +76,22 @@ public class Dropdown<T> {
         selected.add(value);
     }
  
+    /** Fija la selección a las opciones existentes de la colección dada, sin disparar onChange. */
+    public void setSelected(java.util.Collection<T> values) {
+        List<T> valid = new java.util.ArrayList<>();
+        for (T value : values) {
+            for (Option<T> option : options) {
+                if (option.value().equals(value)) {
+                    valid.add(value);
+                    break;
+                }
+            }
+        }
+        if (!multi && valid.isEmpty()) return; // el modo único siempre conserva una opción elegida
+        selected.clear();
+        selected.addAll(multi ? valid : valid.subList(0, 1));
+    }
+
     public boolean isOpen() {
         return open;
     }

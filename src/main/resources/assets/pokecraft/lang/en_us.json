@@ -49,6 +49,7 @@
   "pokecraft.pokedex.sort.mod": "Mod",
   "pokecraft.pokedex.sort.state": "Lock state",
   "pokecraft.pokedex.sort.health": "Base health",
+  "pokecraft.pokedex.sort.strength": "Strength",
   "pokecraft.pokedex.sort.armor": "Base armor",
   "pokecraft.pokedex.sort.damage": "Base damage",
   "pokecraft.pokedex.sort.discovered": "Discovery date",

@@ -5,7 +5,7 @@ import net.minecraft.network.chat.Component;
 /** Criterios de orden de la PokéDex. */
 public enum SortKey {
     NAME("name", false), KIND("kind", false), MOD("mod", false), STATE("state", false),
-    HEALTH("health", true), ARMOR("armor", true), DAMAGE("damage", true), DISCOVERED("discovered", true);
+    STRENGTH("strength", false), HEALTH("health", true), ARMOR("armor", true), DAMAGE("damage", true), DISCOVERED("discovered", true);
  
     private final String key;
     /** Los criterios que usan datos del mob dejan siempre los bloqueados al final, sin revelar su orden. */

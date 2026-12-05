@@ -3,8 +3,6 @@ package com.jose.pokecraft.client.pokedex;
 import com.jose.pokecraft.network.EntityConfigEditPayload;
 import com.jose.pokecraft.network.EntityConfigSavePayload;
 import com.jose.pokecraft.pokedex.EntityConfig;
-import com.jose.pokecraft.pokedex.MobKind;
-import com.jose.pokecraft.pokedex.MobStrength;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -86,19 +84,15 @@ public class PokedexScreen extends Screen {
     private List<MobEntry> catalog;
     private final List<Tab> tabs = new ArrayList<>();
  
-    private final Dropdown<MobKind> kindFilter;
-    /** Filtro por categoría de fortaleza (Muy Débil ... Muy Fuerte); sirve en Supervivencia y en Creativo. */
-    private final Dropdown<MobStrength> strengthFilter;
-    private final Dropdown<String> modFilter;
-    private final Dropdown<LockState> stateFilter;
-    private final Dropdown<Boolean> enabledFilter;
-    private final Dropdown<SortKey> sortDropdown;
-    private boolean ascending = true;
+    /** Filtros, criterio y dirección de orden (ver PokedexFilters). */
+    private final PokedexFilters filters;
  
     private int activeTab = 0;
     private int tabScroll = 0;
  
     private EditBox searchBox;
+    /** Texto de búsqueda con el que se abre la pantalla (el guardado de la sesión, o vacío). */
+    private String initialSearch = "";
     private Button directionButton;
     private Button saveButton;
     /** Hay cambios hechos en esta sesión que aún no se han escrito al archivo. */
@@ -138,36 +132,21 @@ public class PokedexScreen extends Screen {
         rebuildTabs();
  
         // Filtros y orden. Cada cambio refiltra al instante.
-        List<Dropdown.Option<MobKind>> kinds = new ArrayList<>();
-        for (MobKind kind : MobKind.values()) kinds.add(new Dropdown.Option<>(kind, kind.plainLabel()));
-        kindFilter = new Dropdown<>(Component.translatable("pokecraft.pokedex.filter.kind"), kinds, true, () -> refresh(true));
- 
-        // Categorías de fortaleza, con su color en la lista (de la más débil a la más fuerte).
-        List<Dropdown.Option<MobStrength>> strengths = new ArrayList<>();
-        for (MobStrength strength : MobStrength.values()) strengths.add(new Dropdown.Option<>(strength, strength.label()));
-        strengthFilter = new Dropdown<>(Component.translatable("pokecraft.pokedex.filter.category"), strengths, true, () -> refresh(true));
- 
-        List<Dropdown.Option<String>> mods = new ArrayList<>();
-        for (String ns : ordered) mods.add(new Dropdown.Option<>(ns, Component.literal(MobCatalog.modName(ns))));
-        modFilter = new Dropdown<>(Component.translatable("pokecraft.pokedex.filter.mod"), mods, true, () -> refresh(true));
- 
-        List<Dropdown.Option<LockState>> states = new ArrayList<>();
-        for (LockState state : LockState.values()) states.add(new Dropdown.Option<>(state, state.label()));
-        stateFilter = new Dropdown<>(Component.translatable("pokecraft.pokedex.filter.state"), states, true, () -> refresh(true));
- 
-        List<Dropdown.Option<Boolean>> flags = new ArrayList<>();
-        flags.add(new Dropdown.Option<>(Boolean.TRUE, Component.translatable("pokecraft.pokedex.enabled.true")));
-        flags.add(new Dropdown.Option<>(Boolean.FALSE, Component.translatable("pokecraft.pokedex.enabled.false")));
-        enabledFilter = new Dropdown<>(Component.translatable("pokecraft.pokedex.filter.enabled"), flags, true, () -> refresh(true));
- 
-        List<Dropdown.Option<SortKey>> sorts = new ArrayList<>();
-        for (SortKey key : SortKey.values()) {
-            // Sin progreso que consultar: "Estado de bloqueo" y "Fecha de descubierto" no tienen sentido en creativo.
-            if (creative && (key == SortKey.STATE || key == SortKey.DISCOVERED)) continue;
-            sorts.add(new Dropdown.Option<>(key, key.label()));
+        filters = new PokedexFilters(creative, ordered, () -> refresh(true));
+
+        // Al reabrir la PokéDex en el mismo mundo se recupera pestaña, búsqueda, filtros, orden y scroll.
+        PokedexSession.State saved = PokedexSession.get(creative);
+        if (saved != null) {
+            filters.restore(saved);
+            initialSearch = saved.search();
+            scrollRow = saved.scrollRow();
+            for (int i = 0; i < tabs.size(); i++) {
+                if (java.util.Objects.equals(saved.tabKey(), tabs.get(i).key())) {
+                    activeTab = i;
+                    break;
+                }
+            }
         }
-        sortDropdown = new Dropdown<>(Component.translatable("pokecraft.pokedex.sort"), sorts, false, () -> refresh(true));
-        sortDropdown.select(SortKey.NAME);
     }
  
     // ---------------------------------------------------------------------------------------------
@@ -261,7 +240,7 @@ public class PokedexScreen extends Screen {
         int sortW = 96;
         int searchW = panelW - 2 * PAD - directionW - sortW - 8;
  
-        String previous = searchBox == null ? "" : searchBox.getValue();
+        String previous = searchBox == null ? initialSearch : searchBox.getValue();
         searchBox = new EditBox(font, panelX + PAD, rowA, searchW, 16, Component.translatable("pokecraft.pokedex.search"));
         searchBox.setHint(Component.translatable("pokecraft.pokedex.search_hint").withStyle(ChatFormatting.DARK_GRAY));
         searchBox.setMaxLength(48);
@@ -270,9 +249,9 @@ public class PokedexScreen extends Screen {
         addRenderableWidget(searchBox);
         setInitialFocus(searchBox);
  
-        sortDropdown.setBounds(panelX + PAD + searchW + 4, rowA, sortW, 16);
+        filters.sort.setBounds(panelX + PAD + searchW + 4, rowA, sortW, 16);
         directionButton = addRenderableWidget(Button.builder(directionLabel(), button -> {
-            ascending = !ascending;
+            filters.ascending = !filters.ascending;
             button.setMessage(directionLabel());
             refresh(true);
         }).bounds(panelX + panelW - PAD - directionW, rowA, directionW, 16).build());
@@ -318,17 +297,17 @@ public class PokedexScreen extends Screen {
     /** Filtros visibles de la segunda fila, en el orden en que se dibujan. "Mod" solo existe en la pestaña de Búsqueda. */
     private List<Dropdown<?>> visibleFilters() {
         List<Dropdown<?>> list = new ArrayList<>();
-        list.add(kindFilter);
-        list.add(strengthFilter);
-        if (tabs.get(activeTab).isSearch()) list.add(modFilter);
-        if (!creative) list.add(stateFilter);
-        else if (canEdit()) list.add(enabledFilter);
+        list.add(filters.kind);
+        list.add(filters.strength);
+        if (tabs.get(activeTab).isSearch()) list.add(filters.mod);
+        if (!creative) list.add(filters.state);
+        else if (canEdit()) list.add(filters.enabled);
         return list;
     }
  
     private List<Dropdown<?>> visibleDropdowns() {
         List<Dropdown<?>> list = visibleFilters();
-        list.add(sortDropdown);
+        list.add(filters.sort);
         return list;
     }
  
@@ -346,7 +325,7 @@ public class PokedexScreen extends Screen {
     }
  
     private Component directionLabel() {
-        return Component.translatable(ascending ? "pokecraft.pokedex.asc" : "pokecraft.pokedex.desc");
+        return Component.translatable(filters.ascending ? "pokecraft.pokedex.asc" : "pokecraft.pokedex.desc");
     }
  
     /** En creativo todo está desbloqueado; en supervivencia depende del progreso del jugador. */
@@ -368,6 +347,13 @@ public class PokedexScreen extends Screen {
         inv.giveCursorBack(parent);
     }
  
+    /** Se llama al cerrar o reemplazar la pantalla (no al cambiar el tamaño de la ventana): guarda el estado. */
+    @Override
+    public void removed() {
+        PokedexSession.save(creative, filters.capture(tabs.get(activeTab).key(), searchBox == null ? initialSearch : searchBox.getValue(), scrollRow));
+        super.removed();
+    }
+
     @Override
     public boolean isPauseScreen() {
         return false;
@@ -403,20 +389,12 @@ public class PokedexScreen extends Screen {
                 if (!unlocked) continue;
                 if (!entry.sortName().toLowerCase(Locale.ROOT).contains(query)) continue;
             }
-            if (!kindFilter.selected().isEmpty() && !kindFilter.selected().contains(entry.kind())) continue;
-            // La categoría ya es visible en el color del nombre aunque el mob esté bloqueado, así que filtrar por ella
-            // no revela nada nuevo (los bloqueados siguen mostrándose censurados).
-            if (!strengthFilter.selected().isEmpty() && !strengthFilter.selected().contains(entry.strength())) continue;
-            if (tab.isSearch() && !modFilter.selected().isEmpty() && !modFilter.selected().contains(entry.namespace())) continue;
-            if (canEdit() && !enabledFilter.selected().isEmpty()
-                    && !enabledFilter.selected().contains(EntityConfig.isEnabled(entry.id()))) continue;
-            if (!stateFilter.selected().isEmpty()
-                    && !stateFilter.selected().contains(unlocked ? LockState.UNLOCKED : LockState.LOCKED)) continue;
- 
+            if (!filters.matches(entry, unlocked, tab.isSearch(), canEdit())) continue;
+
             result.add(entry);
         }
  
-        result.sort(buildComparator());
+        result.sort(filters.comparator(this::isUnlocked));
         filtered = result;
  
         if (resetScroll) scrollRow = 0;
@@ -428,34 +406,6 @@ public class PokedexScreen extends Screen {
         if (tab.isOthers()) return !entry.hasEgg();
         // En creativo las pestañas normales solo tienen entidades con huevo; las demás van a "Otros".
         return entry.tabKey().equals(tab.key()) && (!creative || entry.hasEgg());
-    }
- 
-    private Comparator<MobEntry> buildComparator() {
-        SortKey key = sortDropdown.single() == null ? SortKey.NAME : sortDropdown.single();
- 
-        Comparator<MobEntry> byName = Comparator.comparing(MobEntry::sortName, String.CASE_INSENSITIVE_ORDER);
- 
-        // Para los criterios con datos del mob, los bloqueados valen 0: así no se puede deducir nada de ellos.
-        Comparator<MobEntry> inner = switch (key) {
-            case NAME -> byName;
-            case KIND -> Comparator.comparingInt(e -> e.kind().ordinal());
-            case MOD -> Comparator.comparing((MobEntry e) -> MobCatalog.modName(e.namespace()), String.CASE_INSENSITIVE_ORDER);
-            case STATE -> Comparator.comparingInt(e -> isUnlocked(e) ? 0 : 1);
-            case HEALTH -> Comparator.comparingDouble(e -> isUnlocked(e) ? e.health() : 0);
-            case ARMOR -> Comparator.comparingDouble(e -> isUnlocked(e) ? e.armor() : 0);
-            case DAMAGE -> Comparator.comparingDouble(e -> isUnlocked(e) ? e.damage() : 0);
-            case DISCOVERED -> Comparator.comparingLong(e -> {
-                ClientPokedexData.Discovery d = ClientPokedexData.get(e.id());
-                return d == null ? 0L : d.tick();
-            });
-        };
-        if (!ascending) inner = inner.reversed();
- 
-        if (key.lockedLast()) {
-            Comparator<MobEntry> unlockedFirst = Comparator.comparingInt(e -> isUnlocked(e) ? 0 : 1);
-            return unlockedFirst.thenComparing(inner).thenComparing(byName);
-        }
-        return inner.thenComparing(byName);
     }
  
     private int totalRows() {

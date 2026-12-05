@@ -55,8 +55,10 @@ PokeCraft/
 │       │               │   │   ├── MobCatalog.java
 │       │               │   │   ├── MobEntry.java
 │       │               │   │   ├── PokedexButton.java
+│       │               │   │   ├── PokedexFilters.java
 │       │               │   │   ├── PokedexInventory.java
 │       │               │   │   ├── PokedexScreen.java
+│       │               │   │   ├── PokedexSession.java
 │       │               │   │   ├── PokedexTooltips.java
 │       │               │   │   ├── PokedexUi.java
 │       │               │   │   └── SortKey.java

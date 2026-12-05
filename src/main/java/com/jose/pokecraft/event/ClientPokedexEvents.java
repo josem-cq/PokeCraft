@@ -4,6 +4,7 @@ import com.jose.pokecraft.PokeCraftMod;
 import com.jose.pokecraft.client.pokedex.ClientPokedexData;
 import com.jose.pokecraft.client.pokedex.MobCatalog;
 import com.jose.pokecraft.client.pokedex.PokedexButton;
+import com.jose.pokecraft.client.pokedex.PokedexSession;
 import com.jose.pokecraft.pokedex.EntityConfig;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
@@ -41,11 +42,21 @@ public class ClientPokedexEvents {
         }
     }
  
-    /** Al salir del mundo se olvidan los descubrimientos y el catálogo (otro servidor puede tener otros mods). */
+    /**
+     * Al salir del mundo se olvidan los descubrimientos, el catálogo (otro servidor puede tener otros mods) y la
+     * pestaña/filtros/orden de la PokéDex.
+     */
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         ClientPokedexData.clear();
         EntityConfig.clear();
         MobCatalog.invalidate();
+        PokedexSession.clear();
+    }
+
+    /** Al entrar a un mundo se parte de cero (por si una PokéDex abierta al desconectar guardó su estado al cerrarse). */
+    @SubscribeEvent
+    public static void onLogin(ClientPlayerNetworkEvent.LoggingIn event) {
+        PokedexSession.clear();
     }
 }
