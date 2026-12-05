@@ -11,9 +11,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
-import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ClickType;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
@@ -64,10 +61,6 @@ public class PokedexScreen extends Screen {
     /** Ancho máximo de cada filtro de la segunda fila (se reduce si no caben todos) y separación entre ellos. */
     private static final int FILTER_MAX_W = 78;
     private static final int FILTER_GAP = 4;
-    // Bloque de inventario del jugador (creativo): 3 filas + hotbar, como en el inventario vanilla.
-    private static final int INV_W = 9 * 18 + 14;
-    private static final int INV_H = 7 + 3 * 18 + 4 + 18 + 7;
-    private static final int INV_GAP = 6;
  
     /**
      * Pestaña con el icono de la pestaña de creativo correspondiente (la Búsqueda lleva una brújula). El nombre del mod
@@ -86,8 +79,8 @@ public class PokedexScreen extends Screen {
     private final Screen parent;
     /** Variante de creativo: todo desbloqueado, sin datos de registro y los clics entregan huevos al cursor. */
     private final boolean creative;
-    /** Ítem que "sostiene" el cursor en la variante de creativo (se devuelve al inventario creativo al cerrar). */
-    private ItemStack carried = ItemStack.EMPTY;
+    /** Inventario del jugador y cursor (variante de creativo y ítem del cursor); ver PokedexInventory. */
+    private final PokedexInventory inv;
     private final ItemStack swordIcon = new ItemStack(Items.IRON_SWORD);
     /** Se vuelve a pedir a MobCatalog en onDataUpdated(): al cambiar EntityConfig cambian las categorías de fortaleza. */
     private List<MobEntry> catalog;
@@ -111,15 +104,6 @@ public class PokedexScreen extends Screen {
     /** Hay cambios hechos en esta sesión que aún no se han escrito al archivo. */
     private boolean unsaved = false;
  
-    // Arrastre sobre el inventario del jugador (creativo)
-    private enum DragMode { NONE, SPLIT, ONE, FILL, DELETE }
- 
-    private DragMode dragMode = DragMode.NONE;
-    private int dragButton = -1;
-    private int dragStartSlot = -1;
-    /** Casillas recorridas durante el arrastre (sin repetir, en orden de paso). */
-    private final java.util.Set<Integer> dragSlots = new java.util.LinkedHashSet<>();
- 
     /** Lista filtrada y ordenada de la pestaña actual (caché). */
     private List<MobEntry> filtered = List.of();
     private int tabTotal = 0;
@@ -129,7 +113,6 @@ public class PokedexScreen extends Screen {
  
     // Geometría calculada en init()
     private int panelX, panelY, panelW, panelH;
-    private int invX, invY;
     private int gridX, gridY, gridW, gridH;
     private int cols = 1, cellW = MIN_CELL_W, visibleRows = 1;
  
@@ -143,12 +126,8 @@ public class PokedexScreen extends Screen {
         this.creative = creative;
         this.catalog = MobCatalog.entries();
  
-        // Creativo: se recoge el ítem que ya tuviera el cursor en el inventario creativo (solo en su pantalla propia,
-        // porque ahí el cursor es 100% cliente; en un menú normal desincronizaría con el servidor).
-        if (creative && parent instanceof CreativeModeInventoryScreen creativeScreen) {
-            carried = creativeScreen.getMenu().getCarried().copy();
-            creativeScreen.getMenu().setCarried(ItemStack.EMPTY);
-        }
+        // En creativo recoge el ítem que ya tuviera el cursor en el inventario creativo (ver PokedexInventory).
+        this.inv = new PokedexInventory(creative, parent);
  
         // Mods presentes (para el filtro "Mod"): "minecraft" y el resto por orden alfabético.
         Set<String> namespaces = new TreeSet<>();
@@ -267,11 +246,10 @@ public class PokedexScreen extends Screen {
         panelX = (width - panelW) / 2;
         if (creative) {
             // La PokéDex sube y deja sitio debajo para el inventario del jugador (27 slots + hotbar).
-            panelH = Mth.clamp(height - TAB_H - INV_GAP - INV_H - 12, 120, 260);
-            int total = TAB_H + panelH + INV_GAP + INV_H;
+            panelH = Mth.clamp(height - TAB_H - PokedexInventory.INV_GAP - PokedexInventory.INV_H - 12, 120, 260);
+            int total = TAB_H + panelH + PokedexInventory.INV_GAP + PokedexInventory.INV_H;
             panelY = Math.max(4, (height - total) / 2) + TAB_H;
-            invX = (width - INV_W) / 2;
-            invY = panelY + panelH + INV_GAP;
+            inv.setOrigin((width - PokedexInventory.INV_W) / 2, panelY + panelH + PokedexInventory.INV_GAP);
         } else {
             panelH = Mth.clamp(height - 56, 190, 260);
             panelY = Mth.clamp((height - panelH) / 2 + 10, TAB_H + 4, Math.max(TAB_H + 4, height - panelH - 4));
@@ -387,10 +365,7 @@ public class PokedexScreen extends Screen {
     public void onClose() {
         minecraft.setScreen(parent);
         // Al volver al inventario creativo, el ítem del cursor vuelve con el jugador.
-        if (creative && parent instanceof CreativeModeInventoryScreen creativeScreen) {
-            creativeScreen.getMenu().setCarried(carried);
-            carried = ItemStack.EMPTY;
-        }
+        inv.giveCursorBack(parent);
     }
  
     @Override
@@ -567,7 +542,7 @@ public class PokedexScreen extends Screen {
         }
  
         renderGrid(g, mouseX, mouseY);
-        if (creative) renderInventory(g, mouseX, mouseY);
+        if (creative) inv.render(g, mouseX, mouseY, openDropdown() == null);
  
         Dropdown<?> open = openDropdown();
         if (open != null) {
@@ -581,334 +556,24 @@ public class PokedexScreen extends Screen {
             } else if (hovered != null) {
                 g.renderComponentTooltip(font, PokedexTooltips.build(hovered, creative), mouseX, mouseY);
             } else {
-                ItemStack hoveredItem = creative ? inventoryStackAt(mouseX, mouseY) : ItemStack.EMPTY;
+                ItemStack hoveredItem = creative ? inv.stackAt(mouseX, mouseY) : ItemStack.EMPTY;
                 Tab tab = tabAtMouse(mouseX, mouseY);
                 if (!hoveredItem.isEmpty()) g.renderTooltip(font, hoveredItem, mouseX, mouseY);
                 else if (tab != null) g.renderComponentTooltip(font, tab.tooltip(), mouseX, mouseY);
             }
         }
  
-        renderCarried(g, mouseX, mouseY);
+        inv.renderCarried(g, mouseX, mouseY);
     }
  
     // ---------------------------------------------------------------------------------------------
-    // Inventario del jugador (solo creativo, solo lectura): muestra dónde caerán los huevos con Shift+clic
+    // Límites de la interfaz
     // ---------------------------------------------------------------------------------------------
- 
-    /** Posición (esquina superior izquierda) de la casilla del inventario del jugador con ese índice (0-8 hotbar, 9-35). */
-    private int invSlotX(int index) {
-        return invX + 7 + (index % 9) * 18;
-    }
- 
-    private int invSlotY(int index) {
-        if (index < 9) return invY + 7 + 3 * 18 + 4;          // hotbar, separada 4 px
-        return invY + 7 + ((index - 9) / 9) * 18;             // 3 filas principales
-    }
- 
-    private void renderInventory(GuiGraphics g, int mouseX, int mouseY) {
-        if (minecraft == null || minecraft.player == null) return;
-        Inventory inventory = minecraft.player.getInventory();
-        PokedexUi.raised(g, invX, invY, INV_W, INV_H, PokedexUi.PANEL_FILL);
-        // Reparto en curso: se previsualiza cuánto recibirá cada casilla antes de soltar.
-        DragResult preview = (dragMode == DragMode.SPLIT || dragMode == DragMode.ONE) && dragSlots.size() > 1
-                ? computeDrag(dragMode) : null;
-        for (int index = 0; index < 36; index++) {
-            int x = invSlotX(index);
-            int y = invSlotY(index);
-            PokedexUi.inset(g, x, y, 18, 18, PokedexUi.BUTTON_FILL);
-            ItemStack stack = inventory.getItem(index);
-            Integer previewAdd = preview != null ? preview.adds().get(index) : null;
-            if (previewAdd != null) {
-                stack = stack.isEmpty() ? carried.copyWithCount(previewAdd) : stack.copyWithCount(stack.getCount() + previewAdd);
-                g.fill(x + 1, y + 1, x + 17, y + 17, 0x6080FF80);
-            }
-            if (!stack.isEmpty()) {
-                g.renderItem(stack, x + 1, y + 1);
-                g.renderItemDecorations(font, stack, x + 1, y + 1);
-            }
-            if (mouseX >= x && mouseX < x + 18 && mouseY >= y && mouseY < y + 18 && openDropdown() == null) {
-                g.fill(x + 1, y + 1, x + 17, y + 17, 0x80FFFFFF);
-            }
-        }
-    }
- 
-    /** Índice de Inventory (0-8 hotbar, 9-35 principal) bajo el ratón, o -1. */
-    private int inventorySlotAt(double mouseX, double mouseY) {
-        for (int index = 0; index < 36; index++) {
-            int x = invSlotX(index);
-            int y = invSlotY(index);
-            if (mouseX >= x && mouseX < x + 18 && mouseY >= y && mouseY < y + 18) return index;
-        }
-        return -1;
-    }
- 
-    private ItemStack inventoryStackAt(int mouseX, int mouseY) {
-        if (minecraft == null || minecraft.player == null) return ItemStack.EMPTY;
-        int index = inventorySlotAt(mouseX, mouseY);
-        return index < 0 ? ItemStack.EMPTY : minecraft.player.getInventory().getItem(index);
-    }
- 
-    /**
-     * Clic en una casilla del inventario con las reglas del inventario creativo (cursor local, cada cambio se
-     * envía al servidor): izq. = recoger/colocar/apilar/intercambiar todo; der. = recoger la mitad / colocar 1.
-     */
-    private void clickInventorySlot(int index, int button, boolean allowDelete) {
-        if (minecraft == null || minecraft.player == null || minecraft.gameMode == null) return;
-        if (!minecraft.gameMode.hasInfiniteItems() || (button != 0 && button != 1)) return;
-        Inventory inventory = minecraft.player.getInventory();
-        ItemStack slot = inventory.getItem(index);
- 
-        // Shift+clic: descarta (elimina) el contenido de la casilla, sin tocar el cursor.
-        if (allowDelete && hasShiftDown()) {
-            if (slot.isEmpty()) return;
-            inventory.setItem(index, ItemStack.EMPTY);
-            syncInventorySlot(inventory, index);
-            return;
-        }
- 
-        boolean same = !slot.isEmpty() && !carried.isEmpty() && ItemStack.isSameItemSameComponents(slot, carried);
- 
-        if (button == 0) {
-            if (carried.isEmpty()) {
-                if (slot.isEmpty()) return;
-                carried = slot.copy();
-                inventory.setItem(index, ItemStack.EMPTY);
-            } else if (slot.isEmpty()) {
-                inventory.setItem(index, carried);
-                carried = ItemStack.EMPTY;
-            } else if (same) {
-                int moved = Math.min(slot.getMaxStackSize() - slot.getCount(), carried.getCount());
-                if (moved <= 0) return;
-                slot.grow(moved);
-                carried.shrink(moved);
-                if (carried.isEmpty()) carried = ItemStack.EMPTY;
-            } else {
-                ItemStack previous = slot.copy();
-                inventory.setItem(index, carried);
-                carried = previous;
-            }
-        } else {
-            if (carried.isEmpty()) {
-                if (slot.isEmpty()) return;
-                carried = slot.split((slot.getCount() + 1) / 2);
-                if (slot.isEmpty()) inventory.setItem(index, ItemStack.EMPTY);
-            } else if (slot.isEmpty()) {
-                inventory.setItem(index, carried.split(1));
-                if (carried.isEmpty()) carried = ItemStack.EMPTY;
-            } else if (same) {
-                if (slot.getCount() >= slot.getMaxStackSize()) return;
-                slot.grow(1);
-                carried.shrink(1);
-                if (carried.isEmpty()) carried = ItemStack.EMPTY;
-            } else {
-                ItemStack previous = slot.copy();
-                inventory.setItem(index, carried);
-                carried = previous;
-            }
-        }
-        syncInventorySlot(inventory, index);
-    }
- 
-    // ---------------------------------------------------------------------------------------------
-    // Arrastre sobre el inventario (reglas del inventario creativo vanilla)
-    // ---------------------------------------------------------------------------------------------
- 
-    private record DragResult(java.util.Map<Integer, Integer> adds, int remainder) {}
- 
-    /**
-     * Pulsación sobre una casilla del inventario:
-     *  - Shift + clic izq./der.: elimina la casilla y sigue eliminando las que atraviese el arrastre.
-     *  - Rueda con el cursor vacío: coge un stack completo de lo que hay en la casilla (sin quitarlo).
-     *  - Rueda con ítems en el cursor: pone un stack completo en la casilla y en cada una que atraviese el arrastre.
-     *  - Clic izq. con ítems en el cursor: empieza un reparto en partes iguales (se aplica al soltar).
-     *  - Clic der. con ítems en el cursor: empieza un reparto de uno en uno (se aplica al soltar).
-     *  - Si no, un clic normal (recoger, colocar, intercambiar...).
-     */
-    private void startInventoryInteraction(int index, int button) {
-        if (minecraft == null || minecraft.player == null || minecraft.gameMode == null) return;
-        if (!minecraft.gameMode.hasInfiniteItems()) return;
-        Inventory inventory = minecraft.player.getInventory();
-        ItemStack slot = inventory.getItem(index);
- 
-        dragSlots.clear();
-        dragStartSlot = index;
-        dragButton = button;
-        dragMode = DragMode.NONE;
- 
-        if (hasShiftDown() && (button == 0 || button == 1)) {
-            dragMode = DragMode.DELETE;
-            dragSlots.add(index);
-            deleteSlot(inventory, index);
-            return;
-        }
-        if (button == 2) {
-            if (carried.isEmpty()) {
-                if (!slot.isEmpty()) carried = slot.copyWithCount(slot.getMaxStackSize());
-                return;
-            }
-            dragMode = DragMode.FILL;
-            dragSlots.add(index);
-            fillSlot(inventory, index);
-            return;
-        }
-        if ((button == 0 || button == 1) && !carried.isEmpty()) {
-            dragMode = button == 0 ? DragMode.SPLIT : DragMode.ONE;
-            dragSlots.add(index);
-            return;
-        }
-        clickInventorySlot(index, button, false);
-    }
- 
-    private void deleteSlot(Inventory inventory, int index) {
-        if (inventory.getItem(index).isEmpty()) return;
-        inventory.setItem(index, ItemStack.EMPTY);
-        syncInventorySlot(inventory, index);
-    }
- 
-    /** Rueda: deja la casilla con un stack completo del ítem del cursor (si estaba vacía o ya tenía ese ítem). */
-    private void fillSlot(Inventory inventory, int index) {
-        ItemStack slot = inventory.getItem(index);
-        if (!slot.isEmpty() && !ItemStack.isSameItemSameComponents(slot, carried)) return;
-        if (!slot.isEmpty() && slot.getCount() >= slot.getMaxStackSize()) return;
-        inventory.setItem(index, carried.copyWithCount(carried.getMaxStackSize()));
-        syncInventorySlot(inventory, index);
-    }
- 
-    /**
-     * Reparte el cursor entre las casillas recorridas (solo las vacías o con el mismo ítem):
-     * SPLIT = partes iguales (lo que sobra se queda en el cursor); ONE = una unidad por casilla.
-     */
-    private DragResult computeDrag(DragMode mode) {
-        java.util.Map<Integer, Integer> adds = new java.util.LinkedHashMap<>();
-        if (minecraft == null || minecraft.player == null || carried.isEmpty()) return new DragResult(adds, carried.getCount());
-        Inventory inventory = minecraft.player.getInventory();
- 
-        java.util.List<Integer> eligible = new ArrayList<>();
-        for (int index : dragSlots) {
-            ItemStack slot = inventory.getItem(index);
-            if (slot.isEmpty() || ItemStack.isSameItemSameComponents(slot, carried)) eligible.add(index);
-        }
- 
-        int total = carried.getCount();
-        int max = carried.getMaxStackSize();
-        int remaining = total;
-        int share = eligible.isEmpty() ? 0 : total / eligible.size();
-        for (int index : eligible) {
-            int room = max - inventory.getItem(index).getCount();
-            int add = mode == DragMode.SPLIT ? Math.min(share, room) : Math.min(1, room);
-            if (add <= 0 || add > remaining) continue;
-            adds.put(index, add);
-            remaining -= add;
-        }
-        return new DragResult(adds, remaining);
-    }
- 
-    private void finishDrag() {
-        DragMode mode = dragMode;
-        dragMode = DragMode.NONE;
-        if (mode == DragMode.SPLIT || mode == DragMode.ONE) {
-            if (dragSlots.size() <= 1) {
-                // Sin arrastre real: es un clic normal sobre la casilla.
-                clickInventorySlot(dragStartSlot, dragButton, false);
-            } else if (minecraft != null && minecraft.player != null) {
-                DragResult result = computeDrag(mode);
-                Inventory inventory = minecraft.player.getInventory();
-                result.adds().forEach((index, add) -> {
-                    ItemStack slot = inventory.getItem(index);
-                    if (slot.isEmpty()) inventory.setItem(index, carried.copyWithCount(add));
-                    else slot.grow(add);
-                    syncInventorySlot(inventory, index);
-                });
-                carried = result.remainder() > 0 ? carried.copyWithCount(result.remainder()) : ItemStack.EMPTY;
-            }
-        }
-        dragSlots.clear();
-        dragStartSlot = -1;
-        dragButton = -1;
-    }
  
     /** ¿El punto está dentro de la interfaz (panel, pestañas o bloque de inventario)? Fuera = soltar el ítem al mundo. */
     private boolean isInsideInterface(double mouseX, double mouseY) {
         if (mouseX >= panelX && mouseX < panelX + panelW && mouseY >= tabY() && mouseY < panelY + panelH) return true;
-        return creative && mouseX >= invX && mouseX < invX + INV_W && mouseY >= invY && mouseY < invY + INV_H;
-    }
- 
-    /** Clic fuera de la interfaz con un ítem en el cursor: lo suelta (izq. todo, der. una unidad), como el vanilla. */
-    private void dropCursorItem(int button) {
-        if (minecraft == null || minecraft.player == null || minecraft.gameMode == null) return;
-        if (button != 0 && button != 1) return;
-        if (creative) {
-            if (carried.isEmpty() || !minecraft.gameMode.hasInfiniteItems()) return;
-            ItemStack dropped = button == 0 ? carried : carried.split(1);
-            minecraft.gameMode.handleCreativeModeItemDrop(dropped.copy());
-            if (button == 0 || carried.isEmpty()) carried = ItemStack.EMPTY;
-        } else {
-            var menu = minecraft.player.containerMenu;
-            if (menu.getCarried().isEmpty()) return;
-            // Clic fuera (slot -999) del menú del inventario: el servidor lo suelta igual que en la pantalla vanilla.
-            minecraft.gameMode.handleInventoryMouseClick(menu.containerId, -999, button, ClickType.PICKUP, minecraft.player);
-        }
-    }
- 
-    /**
-     * Shift+clic: manda un stack completo del huevo al inventario del jugador en este orden: hotbar de izquierda a
-     * derecha y después las 3 filas principales (fila de arriba primero, de izquierda a derecha). Primero completa los
-     * stacks que ya tiene del mismo huevo y luego ocupa las casillas vacías. Se sincroniza con el servidor igual
-     * que el inventario creativo vanilla (paquete de "set creative slot").
-     */
-    private void giveToInventory(ItemStack egg) {
-        if (minecraft == null || minecraft.player == null || minecraft.gameMode == null) return;
-        if (!minecraft.gameMode.hasInfiniteItems()) return;
-        Inventory inventory = minecraft.player.getInventory();
-        ItemStack remaining = egg.copyWithCount(egg.getMaxStackSize());
- 
-        // Orden de índices de Inventory: 0-8 hotbar, 9-35 principal (ya va de izquierda a derecha, fila a fila).
-        for (int index = 0; index < 36 && !remaining.isEmpty(); index++) {
-            ItemStack existing = inventory.getItem(index);
-            if (existing.isEmpty() || !ItemStack.isSameItemSameComponents(existing, remaining)) continue;
-            int room = existing.getMaxStackSize() - existing.getCount();
-            if (room <= 0) continue;
-            int moved = Math.min(room, remaining.getCount());
-            existing.grow(moved);
-            remaining.shrink(moved);
-            syncInventorySlot(inventory, index);
-        }
-        for (int index = 0; index < 36 && !remaining.isEmpty(); index++) {
-            if (!inventory.getItem(index).isEmpty()) continue;
-            int moved = Math.min(remaining.getMaxStackSize(), remaining.getCount());
-            inventory.setItem(index, remaining.copyWithCount(moved));
-            remaining.shrink(moved);
-            syncInventorySlot(inventory, index);
-        }
-    }
- 
-    /** Envía al servidor el contenido de una casilla (id de slot del menú del jugador: hotbar 36-44, principal 9-35). */
-    private void syncInventorySlot(Inventory inventory, int index) {
-        int menuSlot = index < 9 ? 36 + index : index;
-        minecraft.gameMode.handleCreativeModeItemAdd(inventory.getItem(index).copy(), menuSlot);
-    }
- 
-    /** Ítem pegado al cursor (creativo), por encima de todo, igual que en el inventario vanilla. */
-    /** Ítem en el cursor: el local en creativo; en supervivencia el del menú del inventario del jugador. */
-    private ItemStack cursorStack() {
-        if (creative) {
-            if ((dragMode == DragMode.SPLIT || dragMode == DragMode.ONE) && dragSlots.size() > 1) {
-                int remainder = computeDrag(dragMode).remainder(); // lo que sobra del reparto sigue en el cursor
-                return remainder > 0 ? carried.copyWithCount(remainder) : ItemStack.EMPTY;
-            }
-            return carried;
-        }
-        return minecraft != null && minecraft.player != null ? minecraft.player.containerMenu.getCarried() : ItemStack.EMPTY;
-    }
- 
-    private void renderCarried(GuiGraphics g, int mouseX, int mouseY) {
-        ItemStack stack = cursorStack();
-        if (stack.isEmpty()) return;
-        g.pose().pushPose();
-        g.pose().translate(0.0F, 0.0F, 450.0F);
-        g.renderItem(stack, mouseX - 8, mouseY - 8);
-        g.renderItemDecorations(font, stack, mouseX - 8, mouseY - 8);
-        g.pose().popPose();
+        return creative && inv.contains(mouseX, mouseY);
     }
  
     private void renderGrid(GuiGraphics g, int mouseX, int mouseY) {
@@ -1122,12 +787,12 @@ public class PokedexScreen extends Screen {
         if (creative) {
             MobEntry cell = entryAt(mouseX, mouseY);
             if (cell != null) {
-                handleCreativeClick(cell, button);
+                inv.handleCreativeClick(cell, button);
                 return true;
             }
-            int slotIndex = inventorySlotAt(mouseX, mouseY);
+            int slotIndex = inv.slotAt(mouseX, mouseY);
             if (slotIndex >= 0) {
-                startInventoryInteraction(slotIndex, button);
+                inv.startInteraction(slotIndex, button);
                 return true;
             }
         }
@@ -1162,56 +827,11 @@ public class PokedexScreen extends Screen {
  
         // Fuera de toda la interfaz: se suelta el ítem del cursor al mundo.
         if (!isInsideInterface(mouseX, mouseY)) {
-            dropCursorItem(button);
+            inv.dropCursorItem(button);
             return true;
         }
  
         return super.mouseClicked(mouseX, mouseY, button);
-    }
- 
-    /**
-     * Reglas del inventario creativo vanilla sobre una casilla (huevo de aparición del mob):
-     *  - Cursor vacío: clic izq. = 1 huevo; rueda = stack completo al cursor.
-     *  - Shift+clic izq.: un stack completo directo al inventario del jugador (hotbar y luego filas, ver giveToInventory).
-     *  - Mismo ítem en el cursor: clic izq. +1; rueda = stack completo; clic der. -1.
-     *  - Otro ítem en el cursor: clic izq. lo descarta; clic der. descarta 1 unidad.
-     */
-    private void handleCreativeClick(MobEntry entry, int button) {
-        ItemStack egg = entry.giveStack(); // huevo real, o el de depuración ("Generar [entidad]") si no tiene
-        boolean hasEgg = !egg.isEmpty();
-        boolean same = hasEgg && !carried.isEmpty() && ItemStack.isSameItemSameComponents(carried, egg);
- 
-        if (button == 1) { // clic derecho: quita 1 unidad del cursor (sea el mismo ítem u otro)
-            if (!carried.isEmpty()) {
-                carried.shrink(1);
-                if (carried.isEmpty()) carried = ItemStack.EMPTY;
-            }
-            return;
-        }
- 
-        if (button == 2) { // rueda: stack completo, solo con el cursor vacío o con ese mismo ítem
-            if (hasEgg && (carried.isEmpty() || same)) {
-                carried = egg.copyWithCount(egg.getMaxStackSize());
-            }
-            return;
-        }
- 
-        if (button != 0) return;
- 
-        if (hasShiftDown()) { // Shift+clic: stack completo directo al inventario, sin tocar el cursor
-            if (hasEgg) giveToInventory(egg);
-            return;
-        }
- 
-        if (same) {
-            if (carried.getCount() < carried.getMaxStackSize()) {
-                carried.grow(1);
-            }
-        } else if (!carried.isEmpty()) {
-            carried = ItemStack.EMPTY; // ítem distinto: se descarta el del cursor
-        } else if (hasEgg) {
-            carried = egg.copyWithCount(1);
-        }
     }
  
     private void scrollToMouse(double mouseY) {
@@ -1223,15 +843,7 @@ public class PokedexScreen extends Screen {
  
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        if (dragMode != DragMode.NONE && minecraft != null && minecraft.player != null) {
-            int index = inventorySlotAt(mouseX, mouseY);
-            if (index >= 0 && dragSlots.add(index)) {
-                Inventory inventory = minecraft.player.getInventory();
-                if (dragMode == DragMode.DELETE) deleteSlot(inventory, index);
-                else if (dragMode == DragMode.FILL) fillSlot(inventory, index);
-            }
-            return true;
-        }
+        if (inv.onDrag(mouseX, mouseY)) return true;
         if (draggingScrollbar) {
             scrollToMouse(mouseY);
             return true;
@@ -1241,10 +853,7 @@ public class PokedexScreen extends Screen {
  
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (dragMode != DragMode.NONE && button == dragButton) {
-            finishDrag();
-            return true;
-        }
+        if (inv.onRelease(button)) return true;
         draggingScrollbar = false;
         return super.mouseReleased(mouseX, mouseY, button);
     }
