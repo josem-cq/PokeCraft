@@ -5,6 +5,9 @@ PokeCraft/
 ├── .github/
 │   └── workflows/
 │       └── build.yml
+├── block/
+│   └── entity/
+│       └── event/
 ├── estructura/
 │   └── ProjectStructure.txt
 ├── gradle/
@@ -134,9 +137,9 @@ PokeCraft/
 │       │   │       │       ├── quiver.json
 │       │   │       │       ├── superball.json
 │       │   │       │       ├── training_staff.json
-│       │   │       │       ├── training_staff_17.json
-│       │   │       │       ├── training_staff_17_ball.json
-│       │   │       │       ├── training_staff_17_fx.json
+│       │   │       │       ├── training_staff_ball.json
+│       │   │       │       ├── training_staff_body.json
+│       │   │       │       ├── training_staff_core.json
 │       │   │       │       ├── training_table.json
 │       │   │       │       ├── ultraball.json
 │       │   │       │       ├── wild_release.json
@@ -147,6 +150,7 @@ PokeCraft/
 │       │   │           │   ├── training_table_bottom.png
 │       │   │           │   ├── training_table_side.png
 │       │   │           │   └── training_table_top.png
+│       │   │           ├── font/
 │       │   │           ├── gui/
 │       │   │           │   └── pokedex_button.png
 │       │   │           └── item/
@@ -156,7 +160,7 @@ PokeCraft/
 │       │   │               ├── pokeball.png
 │       │   │               ├── quiver.png
 │       │   │               ├── superball.png
-│       │   │               ├── training_staff_17.png
+│       │   │               ├── training_staff.png
 │       │   │               ├── ultraball.png
 │       │   │               ├── wild_release.png
 │       │   │               └── xp_treat.png
@@ -184,19 +188,17 @@ PokeCraft/
 │       │   │           ├── wild_release.json
 │       │   │           └── xp_treat.json
 │       │   └── META-INF/
-│       │       └── enumextensions.json
+│       │       ├── enumextensions.json
+│       │       └── mods.toml
 │       └── templates/
 │           └── META-INF/
 │               └── neoforge.mods.toml
 ├── .gitattributes
 ├── .gitignore
 ├── build.gradle
-├── build.gradle.real
 ├── gradle.properties
-├── gradle.properties.real
 ├── gradlew
 ├── gradlew.bat
 ├── README.md
 ├── settings.gradle
-├── settings.gradle.real
 └── TEMPLATE_LICENSE.txt

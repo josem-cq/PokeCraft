@@ -1,7 +1,7 @@
 {
   "textures": {
-    "0": "pokecraft:item/training_staff_17",
-    "particle": "pokecraft:item/training_staff_17"
+    "0": "pokecraft:item/training_staff",
+    "particle": "pokecraft:item/training_staff"
   },
   "elements": [
     {

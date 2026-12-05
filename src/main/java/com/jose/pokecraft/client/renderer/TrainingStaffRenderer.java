@@ -41,16 +41,16 @@ import java.util.Set;
  * punto sobre el que gira y escala. Luego aquí le dices a qué altura (y) colocarlo.
  *
  * Las alturas y desplazamientos de abajo están en VOXELES (16 voxeles = 1 bloque) y deben coincidir con
- * la cabeza que modelaste en training_staff_17.json.
+ * la cabeza que modelaste en training_staff_body.json.
  */
 public class TrainingStaffRenderer extends BlockEntityWithoutLevelRenderer {
 
-    /** Modelo del cuerpo quieto del bastón (models/item/training_staff_17.json). */
-    private static final String BODY = "training_staff_17";
+    /** Modelo del cuerpo quieto del bastón (models/item/training_staff_body.json). */
+    private static final String BODY = "training_staff_body";
 
     /**
      * Una pieza animada. Se crea con el nombre de su modelo y se configura encadenando métodos:
-     *   new Part("training_staff_17_ball").y(25.5f).bob(1.0f, 0.13f).spin(0, 2f, 0)
+     *   new Part("training_staff_ball").y(25.5f).bob(1.0f, 0.13f).spin(0, 2f, 0)
      * Todo lo que no configures queda en 0 (sin efecto). Unidades:
      *   - posiciones: voxeles (16 = 1 bloque)
      *   - ángulos: grados; velocidades de giro: grados POR TICK (20 ticks = 1 segundo)
@@ -127,15 +127,15 @@ public class TrainingStaffRenderer extends BlockEntityWithoutLevelRenderer {
      * Para ajustar la animación, cambia los números (ver los comentarios de la clase Part).
      */
     private static final Part[] PARTS = {
-            new Part("training_staff_17_ball").y(26.0f).bob(0.5f, 0.13f).spin(0, 1.0f, 0).rock(4f, 0.09f),
-            new Part("training_staff_17_fx").y(20f).spin(0, 6f, 0).tilt(35f).scale(0.6f).pulse(0.07f, 0.25f).glow()
+            new Part("training_staff_ball").y(26.0f).bob(0.5f, 0.13f).spin(0, 1.0f, 0).rock(4f, 0.09f),
+            new Part("training_staff_core").y(20f).spin(0, 6f, 0).tilt(35f).scale(0.6f).pulse(0.07f, 0.25f).glow()
     };
 
     private static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath(PokeCraftMod.MOD_ID, path);
     }
 
-    /** Dirección del modelo del CUERPO: pokecraft:item/training_staff_17. */
+    /** Dirección del modelo del CUERPO: pokecraft:item/training_staff_body. */
     private static ModelResourceLocation bodyLoc() {
         return ModelResourceLocation.standalone(id("item/" + BODY));
     }

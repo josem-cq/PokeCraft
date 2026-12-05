@@ -2,7 +2,7 @@
   "parent": "builtin/entity",
   "gui_light": "side",
   "textures": {
-    "particle": "pokecraft:item/training_staff_17"
+    "particle": "pokecraft:item/training_staff"
   },
   "display": {
     "thirdperson_righthand": {
