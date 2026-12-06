@@ -681,6 +681,7 @@ public final class MobTestSteps {
                 return Verdict.fail("el tarro no creó su entidad de bloque");
             }
             c.jarPlaced = true;
+            c.jarBlockPos = pos;
             c.arena.buildWall(pos.getX(), pos.getX() + 1);
             BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
 

@@ -73,6 +73,22 @@ public final class SelfTestArena {
         return changed;
     }
 
+    /** Quita lo que haya sobre el suelo en la fila de tarros (restos de ejecuciones anteriores). */
+    public void clearJarRow(int count) {
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        int z = origin.getZ() - JAR_OFFSET;
+        for (int x = origin.getX(); x <= origin.getX() + 2 * count + 1; x++) {
+            level.getChunkAt(new BlockPos(x, 0, z));
+            for (int y = topY; y <= topY + 4; y++) {
+                pos.set(x, y, z);
+                if (!level.getBlockState(pos).isAir()) {
+                    level.setBlock(pos, air, FLAGS);
+                }
+            }
+        }
+    }
+
     /** Barrera de bedrock (2 de grosor) desde el fondo del mundo hasta {@link #WALL_HEIGHT} sobre el suelo. */
     public void buildWall(int fromX, int toX) {
         BlockState bedrock = Blocks.BEDROCK.defaultBlockState();

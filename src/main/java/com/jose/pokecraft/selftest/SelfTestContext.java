@@ -55,6 +55,9 @@ public final class SelfTestContext {
     public CompoundTag entityTag;
     public boolean releaseOk;
     public boolean jarPlaced;
+    /** Posición REAL del bloque del tarro (jarPos() cambia de altura una vez colocado el tarro). */
+    @Nullable
+    public BlockPos jarBlockPos;
 
     /** Entidades que ya estaban cerca al empezar el mob: todo lo demás (invocaciones, drops) es de la prueba. */
     private final Set<UUID> knownIds = new HashSet<>();

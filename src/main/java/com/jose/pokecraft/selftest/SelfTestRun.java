@@ -137,6 +137,9 @@ public final class SelfTestRun {
 
     private void prepare(@Nullable String filter) {
         arena = new SelfTestArena(level, origin);
+        if (queue.size() == totalForReport) {
+            arena.clearJarRow(totalForReport); // ejecución nueva (no resume): quita tarros de ejecuciones anteriores
+        }
         CompoundTag backup = new CompoundTag();
         backup.put("pokedex", PokedexManager.get(player).serializeNBT(server.registryAccess()));
         backup.put("main", player.getMainHandItem().saveOptional(server.registryAccess()));
@@ -394,8 +397,8 @@ public final class SelfTestRun {
 
     private void finishMob() {
         ctx.cleanup();
-        if (ctx.jarPlaced && ctx.entityTag != null) {
-            jars.add(new JarRecord(ctx.jarPos(), ctx.entityTag.copy(), ctx.type.getDescription()));
+        if (ctx.jarPlaced && ctx.jarBlockPos != null && ctx.entityTag != null) {
+            jars.add(new JarRecord(ctx.jarBlockPos, ctx.entityTag.copy(), ctx.type.getDescription()));
         }
         String repaired = repairJars();
         if (!repaired.isEmpty()) {
