@@ -16,192 +16,207 @@ PokeCraft/
 │   │   └── gradle-wrapper.properties
 │   └── project-structure.gradle
 ├── src/
-│   └── main/
-│       ├── java/
-│       │   └── com/
-│       │       └── jose/
-│       │           └── pokecraft/
-│       │               ├── ai/
-│       │               │   ├── goal/
-│       │               │   │   ├── AttackTargetGoal.java
-│       │               │   │   ├── DirectApproachGoal.java
-│       │               │   │   ├── DirectTargetGoal.java
-│       │               │   │   ├── FollowOwnerMobGoal.java
-│       │               │   │   ├── ManagedGoal.java
-│       │               │   │   ├── NativeTargetStashGoal.java
-│       │               │   │   ├── ProtectTargetGoal.java
-│       │               │   │   ├── StayPutGoal.java
-│       │               │   │   └── TargetGuardGoal.java
-│       │               │   ├── DirectAttackManager.java
-│       │               │   ├── LookIndicatorManager.java
-│       │               │   ├── MobOrder.java
-│       │               │   ├── MobOrderManager.java
-│       │               │   ├── MobStatusDisplay.java
-│       │               │   ├── PotionActivation.java
-│       │               │   ├── VengeanceManager.java
-│       │               │   └── WildReleaseManager.java
-│       │               ├── block/
-│       │               │   ├── MobJarBlock.java
-│       │               │   ├── MobJarBlockEntity.java
-│       │               │   └── TrainingTableBlock.java
-│       │               ├── client/
-│       │               │   ├── hud/
-│       │               │   │   └── ModeStatusOverlay.java
-│       │               │   ├── pokedex/
-│       │               │   │   ├── ClientPokedexData.java
-│       │               │   │   ├── ClientPokedexHandler.java
-│       │               │   │   ├── Dropdown.java
-│       │               │   │   ├── FilterClearButton.java
-│       │               │   │   ├── LockState.java
-│       │               │   │   ├── MobCatalog.java
-│       │               │   │   ├── MobEntry.java
-│       │               │   │   ├── PokedexButton.java
-│       │               │   │   ├── PokedexFilters.java
-│       │               │   │   ├── PokedexGrid.java
-│       │               │   │   ├── PokedexInventory.java
-│       │               │   │   ├── PokedexScreen.java
-│       │               │   │   ├── PokedexSession.java
-│       │               │   │   ├── PokedexTabs.java
-│       │               │   │   ├── PokedexTooltips.java
-│       │               │   │   ├── PokedexUi.java
-│       │               │   │   └── SortKey.java
-│       │               │   ├── renderer/
-│       │               │   │   ├── MobJarRenderer.java
-│       │               │   │   ├── MobJarRenderer.java_bugs.txt
-│       │               │   │   ├── StaffRenderTypes.java
-│       │               │   │   ├── TrainingStaffClientExtensions.java
-│       │               │   │   └── TrainingStaffRenderer.java
-│       │               │   ├── screen/
-│       │               │   │   └── TrainingTableScreen.java
-│       │               │   └── StaffArmPose.java
-│       │               ├── entity/
-│       │               │   └── PokeballProjectileEntity.java
-│       │               ├── event/
-│       │               │   ├── ClientForgeEvents.java
-│       │               │   ├── ClientModEvents.java
-│       │               │   ├── ClientPokedexEvents.java
-│       │               │   ├── CombatHealEvents.java
-│       │               │   ├── EntityConfigEvents.java
-│       │               │   ├── MobLevelEvents.java
-│       │               │   ├── ModEventHandlers.java
-│       │               │   ├── PokedexEventHandlers.java
-│       │               │   └── WildReleaseEvents.java
-│       │               ├── item/
-│       │               │   ├── CapturedBall.java
-│       │               │   ├── CapturedMobStats.java
-│       │               │   ├── MobJarBlockItem.java
-│       │               │   ├── PocketMicrocircuitItem.java
-│       │               │   ├── PokeballItem.java
-│       │               │   ├── QuiverItem.java
-│       │               │   ├── TrainingStaffItem.java
-│       │               │   ├── WildReleaseItem.java
-│       │               │   └── XpTreatItem.java
-│       │               ├── level/
-│       │               │   ├── MobGearGuard.java
-│       │               │   ├── MobLevelData.java
-│       │               │   ├── MobLevelManager.java
-│       │               │   └── MobSlot.java
-│       │               ├── menu/
-│       │               │   └── TrainingTableMenu.java
-│       │               ├── network/
-│       │               │   ├── CancelDirectAttackPayload.java
-│       │               │   ├── DirectAttackRequestPayload.java
-│       │               │   ├── EntityConfigEditPayload.java
-│       │               │   ├── EntityConfigSavePayload.java
-│       │               │   ├── EntityConfigSyncPayload.java
-│       │               │   ├── ModeStatusPayload.java
-│       │               │   ├── ModNetwork.java
-│       │               │   ├── PokedexRequestPayload.java
-│       │               │   └── PokedexSyncPayload.java
-│       │               ├── pokedex/
-│       │               │   ├── ApplyPotionRequestPayload.java
-│       │               │   ├── CaptureRules.java
-│       │               │   ├── EntityConfig.java
-│       │               │   ├── MobKind.java
-│       │               │   ├── MobStrength.java
-│       │               │   ├── MobStrengthManager.java
-│       │               │   ├── PokedexData.java
-│       │               │   ├── PokedexManager.java
-│       │               │   └── StrengthClassifier.java
-│       │               └── PokeCraftMod.java
-│       ├── resources/
-│       │   ├── assets/
-│       │   │   └── pokecraft/
-│       │   │       ├── blockstates/
-│       │   │       │   ├── mob_jar.json
-│       │   │       │   └── training_table.json
-│       │   │       ├── lang/
-│       │   │       │   ├── en_us.json
-│       │   │       │   └── es_es.json
-│       │   │       ├── models/
-│       │   │       │   ├── block/
-│       │   │       │   │   ├── mob_jar.json
-│       │   │       │   │   └── training_table.json
-│       │   │       │   └── item/
-│       │   │       │       ├── greatball.json
-│       │   │       │       ├── masterball.json
-│       │   │       │       ├── mob_jar.json
-│       │   │       │       ├── pocket_microcircuit.json
-│       │   │       │       ├── pokeball.json
-│       │   │       │       ├── quiver.json
-│       │   │       │       ├── superball.json
-│       │   │       │       ├── training_staff.json
-│       │   │       │       ├── training_staff_ball.json
-│       │   │       │       ├── training_staff_body.json
-│       │   │       │       ├── training_staff_core.json
-│       │   │       │       ├── training_table.json
-│       │   │       │       ├── ultraball.json
-│       │   │       │       ├── wild_release.json
-│       │   │       │       └── xp_treat.json
-│       │   │       └── textures/
-│       │   │           ├── block/
-│       │   │           │   ├── mob_jar_glass.png
-│       │   │           │   ├── training_table_bottom.png
-│       │   │           │   ├── training_table_side.png
-│       │   │           │   └── training_table_top.png
-│       │   │           ├── font/
-│       │   │           ├── gui/
-│       │   │           │   └── pokedex_button.png
-│       │   │           └── item/
-│       │   │               ├── greatball.png
-│       │   │               ├── masterball.png
-│       │   │               ├── pocket_microcircuit.png
-│       │   │               ├── pokeball.png
-│       │   │               ├── quiver.png
-│       │   │               ├── superball.png
-│       │   │               ├── training_staff.png
-│       │   │               ├── ultraball.png
-│       │   │               ├── wild_release.png
-│       │   │               └── xp_treat.png
-│       │   ├── data/
-│       │   │   ├── minecraft/
-│       │   │   │   └── tags/
-│       │   │   │       └── block/
-│       │   │   │           └── mineable/
-│       │   │   │               └── axe.json
-│       │   │   └── pokecraft/
-│       │   │       ├── loot_table/
-│       │   │       │   └── blocks/
-│       │   │       │       └── training_table.json
-│       │   │       └── recipe/
-│       │   │           ├── greatball.json
-│       │   │           ├── masterball.json
-│       │   │           ├── mob_jar.json
-│       │   │           ├── pocket_microcircuit.json
-│       │   │           ├── pokeball.json
-│       │   │           ├── quiver.json
-│       │   │           ├── superball.json
-│       │   │           ├── training_staff.json
-│       │   │           ├── training_table.json
-│       │   │           ├── ultraball.json
-│       │   │           ├── wild_release.json
-│       │   │           └── xp_treat.json
-│       │   └── META-INF/
-│       │       ├── enumextensions.json
-│       │       └── mods.toml
-│       └── templates/
-│           └── META-INF/
-│               └── neoforge.mods.toml
+│   ├── main/
+│   │   ├── java/
+│   │   │   └── com/
+│   │   │       └── jose/
+│   │   │           └── pokecraft/
+│   │   │               ├── ai/
+│   │   │               │   ├── goal/
+│   │   │               │   │   ├── AttackTargetGoal.java
+│   │   │               │   │   ├── DirectApproachGoal.java
+│   │   │               │   │   ├── DirectTargetGoal.java
+│   │   │               │   │   ├── FollowOwnerMobGoal.java
+│   │   │               │   │   ├── ManagedGoal.java
+│   │   │               │   │   ├── NativeTargetStashGoal.java
+│   │   │               │   │   ├── ProtectTargetGoal.java
+│   │   │               │   │   ├── StayPutGoal.java
+│   │   │               │   │   └── TargetGuardGoal.java
+│   │   │               │   ├── DirectAttackManager.java
+│   │   │               │   ├── LookIndicatorManager.java
+│   │   │               │   ├── MobOrder.java
+│   │   │               │   ├── MobOrderManager.java
+│   │   │               │   ├── MobStatusDisplay.java
+│   │   │               │   ├── PotionActivation.java
+│   │   │               │   ├── VengeanceManager.java
+│   │   │               │   └── WildReleaseManager.java
+│   │   │               ├── block/
+│   │   │               │   ├── MobJarBlock.java
+│   │   │               │   ├── MobJarBlockEntity.java
+│   │   │               │   └── TrainingTableBlock.java
+│   │   │               ├── client/
+│   │   │               │   ├── hud/
+│   │   │               │   │   └── ModeStatusOverlay.java
+│   │   │               │   ├── pokedex/
+│   │   │               │   │   ├── ClientPokedexData.java
+│   │   │               │   │   ├── ClientPokedexHandler.java
+│   │   │               │   │   ├── Dropdown.java
+│   │   │               │   │   ├── FilterClearButton.java
+│   │   │               │   │   ├── LockState.java
+│   │   │               │   │   ├── MobCatalog.java
+│   │   │               │   │   ├── MobEntry.java
+│   │   │               │   │   ├── PokedexButton.java
+│   │   │               │   │   ├── PokedexFilters.java
+│   │   │               │   │   ├── PokedexGrid.java
+│   │   │               │   │   ├── PokedexInventory.java
+│   │   │               │   │   ├── PokedexScreen.java
+│   │   │               │   │   ├── PokedexSession.java
+│   │   │               │   │   ├── PokedexTabs.java
+│   │   │               │   │   ├── PokedexTooltips.java
+│   │   │               │   │   ├── PokedexUi.java
+│   │   │               │   │   └── SortKey.java
+│   │   │               │   ├── renderer/
+│   │   │               │   │   ├── MobJarRenderer.java
+│   │   │               │   │   ├── MobJarRenderer.java_bugs.txt
+│   │   │               │   │   ├── StaffRenderTypes.java
+│   │   │               │   │   ├── TrainingStaffClientExtensions.java
+│   │   │               │   │   └── TrainingStaffRenderer.java
+│   │   │               │   ├── screen/
+│   │   │               │   │   └── TrainingTableScreen.java
+│   │   │               │   └── StaffArmPose.java
+│   │   │               ├── entity/
+│   │   │               │   └── PokeballProjectileEntity.java
+│   │   │               ├── event/
+│   │   │               │   ├── ClientForgeEvents.java
+│   │   │               │   ├── ClientModEvents.java
+│   │   │               │   ├── ClientPokedexEvents.java
+│   │   │               │   ├── CombatHealEvents.java
+│   │   │               │   ├── EntityConfigEvents.java
+│   │   │               │   ├── MobLevelEvents.java
+│   │   │               │   ├── ModEventHandlers.java
+│   │   │               │   ├── PokedexEventHandlers.java
+│   │   │               │   └── WildReleaseEvents.java
+│   │   │               ├── item/
+│   │   │               │   ├── CapturedBall.java
+│   │   │               │   ├── CapturedMobStats.java
+│   │   │               │   ├── MobJarBlockItem.java
+│   │   │               │   ├── PocketMicrocircuitItem.java
+│   │   │               │   ├── PokeballItem.java
+│   │   │               │   ├── QuiverItem.java
+│   │   │               │   ├── TrainingStaffItem.java
+│   │   │               │   ├── WildReleaseItem.java
+│   │   │               │   └── XpTreatItem.java
+│   │   │               ├── level/
+│   │   │               │   ├── MobGearGuard.java
+│   │   │               │   ├── MobLevelData.java
+│   │   │               │   ├── MobLevelManager.java
+│   │   │               │   └── MobSlot.java
+│   │   │               ├── menu/
+│   │   │               │   └── TrainingTableMenu.java
+│   │   │               ├── network/
+│   │   │               │   ├── CancelDirectAttackPayload.java
+│   │   │               │   ├── DirectAttackRequestPayload.java
+│   │   │               │   ├── EntityConfigEditPayload.java
+│   │   │               │   ├── EntityConfigSavePayload.java
+│   │   │               │   ├── EntityConfigSyncPayload.java
+│   │   │               │   ├── ModeStatusPayload.java
+│   │   │               │   ├── ModNetwork.java
+│   │   │               │   ├── PokedexRequestPayload.java
+│   │   │               │   └── PokedexSyncPayload.java
+│   │   │               ├── pokedex/
+│   │   │               │   ├── ApplyPotionRequestPayload.java
+│   │   │               │   ├── CaptureChance.java
+│   │   │               │   ├── CaptureRules.java
+│   │   │               │   ├── EntityConfig.java
+│   │   │               │   ├── MobKind.java
+│   │   │               │   ├── MobStrength.java
+│   │   │               │   ├── MobStrengthManager.java
+│   │   │               │   ├── PokedexData.java
+│   │   │               │   ├── PokedexManager.java
+│   │   │               │   └── StrengthClassifier.java
+│   │   │               └── PokeCraftMod.java
+│   │   ├── resources/
+│   │   │   ├── assets/
+│   │   │   │   └── pokecraft/
+│   │   │   │       ├── blockstates/
+│   │   │   │       │   ├── mob_jar.json
+│   │   │   │       │   └── training_table.json
+│   │   │   │       ├── lang/
+│   │   │   │       │   ├── en_us.json
+│   │   │   │       │   └── es_es.json
+│   │   │   │       ├── models/
+│   │   │   │       │   ├── block/
+│   │   │   │       │   │   ├── mob_jar.json
+│   │   │   │       │   │   └── training_table.json
+│   │   │   │       │   └── item/
+│   │   │   │       │       ├── greatball.json
+│   │   │   │       │       ├── masterball.json
+│   │   │   │       │       ├── mob_jar.json
+│   │   │   │       │       ├── pocket_microcircuit.json
+│   │   │   │       │       ├── pokeball.json
+│   │   │   │       │       ├── quiver.json
+│   │   │   │       │       ├── superball.json
+│   │   │   │       │       ├── training_staff.json
+│   │   │   │       │       ├── training_staff_ball.json
+│   │   │   │       │       ├── training_staff_body.json
+│   │   │   │       │       ├── training_staff_core.json
+│   │   │   │       │       ├── training_table.json
+│   │   │   │       │       ├── ultraball.json
+│   │   │   │       │       ├── wild_release.json
+│   │   │   │       │       └── xp_treat.json
+│   │   │   │       └── textures/
+│   │   │   │           ├── block/
+│   │   │   │           │   ├── mob_jar_glass.png
+│   │   │   │           │   ├── training_table_bottom.png
+│   │   │   │           │   ├── training_table_side.png
+│   │   │   │           │   └── training_table_top.png
+│   │   │   │           ├── font/
+│   │   │   │           ├── gui/
+│   │   │   │           │   └── pokedex_button.png
+│   │   │   │           └── item/
+│   │   │   │               ├── greatball.png
+│   │   │   │               ├── masterball.png
+│   │   │   │               ├── pocket_microcircuit.png
+│   │   │   │               ├── pokeball.png
+│   │   │   │               ├── quiver.png
+│   │   │   │               ├── superball.png
+│   │   │   │               ├── training_staff.png
+│   │   │   │               ├── ultraball.png
+│   │   │   │               ├── wild_release.png
+│   │   │   │               └── xp_treat.png
+│   │   │   ├── data/
+│   │   │   │   ├── minecraft/
+│   │   │   │   │   └── tags/
+│   │   │   │   │       └── block/
+│   │   │   │   │           └── mineable/
+│   │   │   │   │               └── axe.json
+│   │   │   │   └── pokecraft/
+│   │   │   │       ├── loot_table/
+│   │   │   │       │   └── blocks/
+│   │   │   │       │       └── training_table.json
+│   │   │   │       └── recipe/
+│   │   │   │           ├── greatball.json
+│   │   │   │           ├── masterball.json
+│   │   │   │           ├── mob_jar.json
+│   │   │   │           ├── pocket_microcircuit.json
+│   │   │   │           ├── pokeball.json
+│   │   │   │           ├── quiver.json
+│   │   │   │           ├── superball.json
+│   │   │   │           ├── training_staff.json
+│   │   │   │           ├── training_table.json
+│   │   │   │           ├── ultraball.json
+│   │   │   │           ├── wild_release.json
+│   │   │   │           └── xp_treat.json
+│   │   │   └── META-INF/
+│   │   │       ├── enumextensions.json
+│   │   │       └── mods.toml
+│   │   └── templates/
+│   │       └── META-INF/
+│   │           └── neoforge.mods.toml
+│   └── test/
+│       └── java/
+│           └── com/
+│               └── jose/
+│                   └── pokecraft/
+│                       ├── ai/
+│                       │   └── VengeanceManagerTest.java
+│                       ├── lang/
+│                       │   └── LangFilesTest.java
+│                       ├── level/
+│                       │   └── MobLevelDataTest.java
+│                       └── pokedex/
+│                           ├── CaptureChanceTest.java
+│                           └── StrengthClassifierTest.java
 ├── .gitattributes
 ├── .gitignore
 ├── build.gradle

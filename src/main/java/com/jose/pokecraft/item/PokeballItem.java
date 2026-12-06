@@ -2,6 +2,7 @@ package com.jose.pokecraft.item;
 
 import com.jose.pokecraft.ai.MobOrderManager;
 import com.jose.pokecraft.entity.PokeballProjectileEntity;
+import com.jose.pokecraft.pokedex.CaptureChance;
 import com.jose.pokecraft.pokedex.CaptureRules;
 import com.jose.pokecraft.pokedex.PokedexManager;
 import com.mojang.logging.LogUtils;
@@ -195,23 +196,7 @@ public class PokeballItem extends Item {
 
         boolean hasNegativeEffect = target.getActiveEffects().stream()
                 .anyMatch(effect -> !effect.getEffect().value().isBeneficial());
-        float statusBonus = hasNegativeEffect ? 1.25f : 1.0f;
-
-        boolean isNeutral = target instanceof NeutralMob;
-        float mobType = isNeutral ? 0.20f : 0.0f;
-
-        float catchRate;
-        double expComponent = 77.0 * (1.0 - Math.exp(-0.033 * 2.0 * Math.sqrt(hpMax)));
-
-        if (hpMax >= 12.0f) {
-            catchRate = (float) (((3.0f * hpMax - 2.0f * hpCurrent) / (3.0f * hpMax))
-                        * (12.0f / expComponent)
-                        * ballBonus * statusBonus + mobType);
-        } else {
-            catchRate = ((5.0f * hpMax - hpCurrent) / (5.0f * hpMax)) * ballBonus * statusBonus + mobType;
-        }
-
-        catchRate = Math.clamp(catchRate, 0.0f, 1.0f);
+        float catchRate = CaptureChance.catchRate(hpMax, hpCurrent, ballBonus, hasNegativeEffect, target instanceof NeutralMob);
 
         if (target.level().getRandom().nextFloat() <= catchRate) {
             return executeCatch(target, player, thrownStack);
