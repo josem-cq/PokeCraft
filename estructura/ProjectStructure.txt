@@ -124,6 +124,14 @@ PokeCraft/
 │   │   │               │   ├── PokedexData.java
 │   │   │               │   ├── PokedexManager.java
 │   │   │               │   └── StrengthClassifier.java
+│   │   │               ├── selftest/
+│   │   │               │   ├── MobTestSteps.java
+│   │   │               │   ├── SelfTestCommand.java
+│   │   │               │   ├── SelfTestContext.java
+│   │   │               │   ├── SelfTestReport.java
+│   │   │               │   ├── SelfTestRun.java
+│   │   │               │   ├── SelfTestStatus.java
+│   │   │               │   └── SelfTestStep.java
 │   │   │               └── PokeCraftMod.java
 │   │   ├── resources/
 │   │   │   ├── assets/
