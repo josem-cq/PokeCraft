@@ -29,7 +29,10 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 /** Estado y utilidades de la prueba de UN mob: arena, sujeto, blanco de prueba, manos e inventario del jugador. */
 public final class SelfTestContext {
@@ -45,6 +48,7 @@ public final class SelfTestContext {
     public final String typeId;
     public final BlockPos origin;
     public final int jarSlot;
+    public final SelfTestArena arena;
 
     public ItemStack ball = ItemStack.EMPTY;
     @Nullable
@@ -52,13 +56,17 @@ public final class SelfTestContext {
     public boolean releaseOk;
     public boolean jarPlaced;
 
+    /** Entidades que ya estaban cerca al empezar el mob: todo lo demás (invocaciones, drops) es de la prueba. */
+    private final Set<UUID> knownIds = new HashSet<>();
+    private static final double STRAY_RADIUS = 64.0D;
+
     @Nullable
     private Entity subject;
     @Nullable
     private LivingEntity dummy;
 
     public SelfTestContext(MinecraftServer server, ServerLevel level, ServerPlayer player, EntityType<?> type,
-                           String typeId, BlockPos origin, int jarSlot) {
+                           String typeId, BlockPos origin, int jarSlot, SelfTestArena arena) {
         this.server = server;
         this.level = level;
         this.player = player;
@@ -66,6 +74,58 @@ public final class SelfTestContext {
         this.typeId = typeId;
         this.origin = origin;
         this.jarSlot = jarSlot;
+        this.arena = arena;
+        for (Entity e : level.getEntities((Entity) null, new AABB(origin).inflate(STRAY_RADIUS), x -> true)) {
+            knownIds.add(e.getUUID());
+        }
+    }
+
+    /** Entidades presentes justo antes de empezar una prueba concreta (para detectar lo que el mob genere). */
+    private final Set<UUID> baseline = new HashSet<>();
+
+    /** Llamar tras crear el sujeto y el blanco: todo lo que aparezca después lo ha generado la prueba. */
+    public void markBaseline() {
+        baseline.clear();
+        for (Entity e : level.getEntities((Entity) null, new AABB(origin).inflate(STRAY_RADIUS), x -> true)) {
+            baseline.add(e.getUUID());
+        }
+    }
+
+    /** Seres vivos nuevos desde {@link #markBaseline()} (invocaciones, formas nuevas...), sin sujeto ni blanco. */
+    public List<LivingEntity> newLivingSinceBaseline() {
+        List<LivingEntity> list = new ArrayList<>();
+        for (Entity e : level.getEntities((Entity) null, new AABB(origin).inflate(STRAY_RADIUS), x -> true)) {
+            if (e instanceof LivingEntity living && !(e instanceof ServerPlayer) && !baseline.contains(e.getUUID())
+                    && e != subject && e != dummy && !e.isRemoved() && living.isAlive()) {
+                list.add(living);
+            }
+        }
+        return list;
+    }
+
+    public static String describe(List<LivingEntity> list) {
+        List<String> parts = new ArrayList<>();
+        for (LivingEntity e : list) {
+            parts.add(e.getType().builtInRegistryHolder().key().location() + (MobOrderManager.isFriendly(e) ? " (aliado)" : " (no aliado)"));
+        }
+        return String.join(", ", parts);
+    }
+
+    /** Limpieza completa del entorno: entidades generadas y terreno restaurado. */
+    public void resetArena() {
+        discardStrays();
+        arena.reset();
+    }
+
+    /**
+     * Elimina lo que la prueba haya generado cerca (invocaciones y crías de los mobs, drops, proyectiles...) para que
+     * no contamine los pasos siguientes. Nunca toca jugadores ni lo que ya existía al empezar el mob.
+     */
+    public void discardStrays() {
+        for (Entity e : level.getEntities((Entity) null, new AABB(origin).inflate(STRAY_RADIUS), x -> true)) {
+            if (e instanceof ServerPlayer || knownIds.contains(e.getUUID()) || e.isRemoved()) continue;
+            e.discard();
+        }
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -88,9 +148,9 @@ public final class SelfTestContext {
         return ground(origin.getX() + 4, origin.getZ() + 6);
     }
 
-    /** Tarro final de este mob: una línea a lo largo de X, 8 bloques al norte del jugador, cada 2 bloques. */
+    /** Tarro final de este mob: una línea a lo largo de X, detrás de la barrera de bedrock, cada 2 bloques. */
     public BlockPos jarPos() {
-        return ground(origin.getX() + 2 * jarSlot, origin.getZ() - 8);
+        return ground(origin.getX() + 2 * jarSlot, origin.getZ() - SelfTestArena.JAR_OFFSET);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -246,7 +306,6 @@ public final class SelfTestContext {
         discardDummy();
         clearHands();
         player.setShiftKeyDown(false);
-        level.getEntitiesOfClass(ItemEntity.class, new AABB(origin).inflate(16.0D),
-                ie -> MobLevelManager.hasCapturedMob(ie.getItem())).forEach(Entity::discard);
+        resetArena();
     }
 }

@@ -1,0 +1,93 @@
+package com.jose.pokecraft.selftest;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+
+/**
+ * La zona de pruebas: se muestrea una columna del terreno extraplano al empezar y, antes de cada paso, se restaura
+ * todo el cuadrado a su alrededor a ese estado (suelo igual que el original, aire hasta {@link #HEIGHT} bloques por
+ * encima). Así los bloques que generen o destruyan los mobs (magma, fuego, cráteres...) no afectan a la prueba
+ * siguiente. Los tarros se colocan lejos, detrás de una barrera de bedrock.
+ */
+public final class SelfTestArena {
+    /** Radio (en bloques) del cuadrado que se restaura alrededor del jugador. */
+    public static final int RADIUS = 24;
+    /** Altura sobre el suelo que se deja libre de bloques. */
+    public static final int HEIGHT = 40;
+    /** Altura de la barrera de bedrock sobre el suelo. */
+    public static final int WALL_HEIGHT = 20;
+    /** Distancia (hacia el norte) a la que está la barrera y a la que quedan los tarros. */
+    public static final int WALL_OFFSET = 28;
+    public static final int JAR_OFFSET = 31;
+
+    /** Sin actualizaciones de vecinos ni drops: solo cliente + forma conocida. */
+    private static final int FLAGS = 2 | 16;
+
+    private final ServerLevel level;
+    private final BlockPos origin;
+    private final int minY;
+    private final int topY;
+    private final BlockState[] layers;
+
+    public SelfTestArena(ServerLevel level, BlockPos origin) {
+        this.level = level;
+        this.origin = origin;
+        this.minY = level.getMinBuildHeight();
+        int sx = origin.getX() + 4;
+        int sz = origin.getZ();
+        level.getChunkAt(new BlockPos(sx, 0, sz));
+        this.topY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, sx, sz);
+        this.layers = new BlockState[Math.max(0, topY - minY)];
+        for (int y = minY; y < topY; y++) {
+            layers[y - minY] = level.getBlockState(new BlockPos(sx, y, sz));
+        }
+    }
+
+    /** Restaura el cuadrado de pruebas. Devuelve cuántos bloques se cambiaron. */
+    public int reset() {
+        int changed = 0;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        for (int x = origin.getX() - RADIUS; x <= origin.getX() + RADIUS; x++) {
+            for (int z = origin.getZ() - RADIUS; z <= origin.getZ() + RADIUS; z++) {
+                for (int y = minY; y < topY; y++) {
+                    pos.set(x, y, z);
+                    BlockState want = layers[y - minY];
+                    if (level.getBlockState(pos) != want) {
+                        level.setBlock(pos, want, FLAGS);
+                        changed++;
+                    }
+                }
+                for (int y = topY; y <= topY + HEIGHT; y++) {
+                    pos.set(x, y, z);
+                    if (!level.getBlockState(pos).isAir()) {
+                        level.setBlock(pos, air, FLAGS);
+                        changed++;
+                    }
+                }
+            }
+        }
+        return changed;
+    }
+
+    /** Barrera de bedrock (2 de grosor) desde el fondo del mundo hasta {@link #WALL_HEIGHT} sobre el suelo. */
+    public void buildWall(int fromX, int toX) {
+        BlockState bedrock = Blocks.BEDROCK.defaultBlockState();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int x = fromX; x <= toX; x++) {
+            for (int dz = 0; dz < 2; dz++) {
+                int z = origin.getZ() - WALL_OFFSET - dz;
+                level.getChunkAt(new BlockPos(x, 0, z));
+                for (int y = minY; y <= topY + WALL_HEIGHT; y++) {
+                    pos.set(x, y, z);
+                    if (level.getBlockState(pos) != bedrock) {
+                        level.setBlock(pos, bedrock, FLAGS);
+                    }
+                }
+            }
+        }
+    }
+}

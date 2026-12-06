@@ -60,6 +60,7 @@ public abstract class SelfTestStep {
     public void cleanup(SelfTestContext c) {
         c.discardSubject();
         c.discardDummy();
+        c.resetArena();
         c.clearHands();
         c.player.setShiftKeyDown(false);
     }

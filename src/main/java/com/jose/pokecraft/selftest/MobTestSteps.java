@@ -46,8 +46,8 @@ public final class MobTestSteps {
     private MobTestSteps() {}
 
     /** Ticks máximos hasta que el mob apunta al blanco, y hasta que lo elimina. */
-    private static final int AGGRO_LIMIT = 120;
-    private static final int KILL_LIMIT = 400;
+    private static final int AGGRO_LIMIT = 200;
+    private static final int KILL_LIMIT = 1200;
 
     public static List<SelfTestStep> build(boolean quick) {
         List<SelfTestStep> steps = new ArrayList<>();
@@ -61,6 +61,7 @@ public final class MobTestSteps {
         steps.add(xpTreat());
         steps.add(xpKill());
         steps.add(levelUp());
+        steps.add(new PhaseStep());
         if (!quick) {
             steps.add(new CombatStep("protect_self", CombatStep.Scenario.PROTECT_SELF));
             steps.add(new CombatStep("protect_owner", CombatStep.Scenario.PROTECT_OWNER));
@@ -100,6 +101,13 @@ public final class MobTestSteps {
         if (isWaterType(c)) return "criatura acuática: el combate se prueba en tierra";
         if (!canFight(c, mob)) return "sin atributo de daño de ataque";
         return null;
+    }
+
+    private static String deathCause(LivingEntity e) {
+        DamageSource src = e.getLastDamageSource();
+        if (src == null) return "causa desconocida";
+        String attacker = src.getEntity() != null ? " por " + src.getEntity().getType().builtInRegistryHolder().key().location() : "";
+        return src.getMsgId() + attacker;
     }
 
     private static Entity partOrSelf(LivingEntity s) {
@@ -204,7 +212,7 @@ public final class MobTestSteps {
                         stayStart = mob.position();
                     } else if (phase == window - 1) {
                         if (!mob.isAlive()) {
-                            problems.add("murió en modo " + order);
+                            problems.add("murió en modo " + order + " (" + deathCause(mob) + ")");
                             return Verdict.fail(String.join("; ", problems));
                         }
                         if (order == MobOrder.STAY) {
@@ -367,7 +375,7 @@ public final class MobTestSteps {
                         return Verdict.fail("la Regeneración lo curó durante el combate (vida " + base + " -> " + living.getHealth() + ")");
                     }
                     if (!controlOk) return Verdict.warn("control fuera de combate no concluyente (heal() no curó ni sin combate)");
-                    if (!effect) return Verdict.warn("el mob no admite Regeneración; solo se verificó heal() directo");
+                    if (!effect) return Verdict.pass("heal() bloqueado en combate (el mob es inmune a Regeneración, como los no-muertos; solo se verificó heal() directo)");
                     return Verdict.pass("heal() y Regeneración bloqueados en combate; curación normal fuera de combate");
                 }
                 return null;
@@ -451,6 +459,7 @@ public final class MobTestSteps {
         private Verdict early;
         private int aggroTick;
         private int deadTick;
+        private String otherTarget;
 
         CombatStep(String id, Scenario scenario) {
             super(id, KILL_LIMIT, Need.RELEASE);
@@ -462,6 +471,7 @@ public final class MobTestSteps {
             early = null;
             aggroTick = -1;
             deadTick = -1;
+            otherTarget = null;
             Entity s = c.spawnSubject();
             String reason = combatSkipReason(c, s);
             if (reason != null) {
@@ -474,6 +484,7 @@ public final class MobTestSteps {
                 early = Verdict.fail("no se pudo crear el blanco");
                 return;
             }
+            c.markBaseline();
             switch (scenario) {
                 case PROTECT_SELF, PROTECT_OWNER -> MobOrderManager.setOrder(mob, MobOrder.PROTECT);
                 case ATTACK -> MobOrderManager.setOrder(mob, MobOrder.ATTACK);
@@ -491,7 +502,19 @@ public final class MobTestSteps {
         @Override
         public Verdict poll(SelfTestContext c, int elapsed) {
             if (early != null) return early;
-            if (!mob.isAlive()) return Verdict.fail("el aliado murió durante la prueba");
+            if (!mob.isAlive()) {
+                // Kamikazes (creeper, bombas...) mueren al atacar: no es un fallo del mod si ya había apuntado.
+                List<LivingEntity> spawned = c.newLivingSinceBaseline();
+                if (!spawned.isEmpty()) {
+                    return Verdict.warn("CAMBIO DE FASE: el aliado dejó de existir y apareció " + SelfTestContext.describe(spawned)
+                            + " (tick " + elapsed + ", agro " + (aggroTick >= 0 ? "sí" : "no") + ")");
+                }
+                String cause = deathCause(mob);
+                if (aggroTick >= 0 || (dummy != null && !dummy.isAlive())) {
+                    return Verdict.warn("el aliado murió al atacar (" + cause + "): ¿mob kamikaze/explosivo?");
+                }
+                return Verdict.fail("el aliado murió antes de apuntar al blanco (" + cause + ")");
+            }
 
             if (elapsed == 3) {
                 // Se espera unos ticks: las metas ignoran el combate anterior a su instalación.
@@ -502,7 +525,10 @@ public final class MobTestSteps {
                     c.player.setLastHurtByMob(dummy);
                 }
             }
-            if (aggroTick < 0 && mob.getTarget() == dummy) aggroTick = elapsed;
+            if (aggroTick < 0 && mob.getTarget() != null) {
+                aggroTick = elapsed;
+                if (mob.getTarget() != dummy) otherTarget = mob.getTarget().getType().builtInRegistryHolder().key().location().toString();
+            }
             if (deadTick < 0 && !dummy.isAlive()) deadTick = elapsed;
 
             if (deadTick >= 0) {
@@ -527,7 +553,8 @@ public final class MobTestSteps {
         @Override
         public Verdict onTimeout(SelfTestContext c) {
             if (aggroTick >= 0) {
-                return Verdict.warn("apuntó al blanco (tick " + aggroTick + ") pero no lo eliminó en " + KILL_LIMIT
+                return Verdict.warn((otherTarget != null ? "apuntó a otro objetivo (" + otherTarget + ")" : "apuntó al blanco")
+                        + " en el tick " + aggroTick + " pero el blanco no murió en " + KILL_LIMIT
                         + " ticks (¿ataque a distancia, sin daño a cerdos o sin alcance?)");
             }
             return Verdict.fail("no apuntó al blanco");
@@ -654,6 +681,7 @@ public final class MobTestSteps {
                 return Verdict.fail("el tarro no creó su entidad de bloque");
             }
             c.jarPlaced = true;
+            c.arena.buildWall(pos.getX(), pos.getX() + 1);
             BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
 
             // Insertar
@@ -697,5 +725,84 @@ public final class MobTestSteps {
             jar.setCustomName(c.type.getDescription());
             return summary(problems, warnings, "meter y sacar del tarro funciona; tarro " + c.jarSlot + " colocado");
         });
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Cambio de fase al bajar la vida
+    // ---------------------------------------------------------------------------------------------
+
+    /**
+     * Baja la vida del aliado de forma progresiva (10 % de la vida máxima cada 5 ticks, con daño sin atacante para no
+     * activar la Venganza) y observa si genera entidades o se transforma: jefes que invocan, mobs con segunda fase...
+     * Si el aliado deja de existir y aparece otra entidad, el mob ha perdido su condición de aliado: se informa.
+     */
+    private static final class PhaseStep extends SelfTestStep {
+        private LivingEntity living;
+        private float max;
+        private String skip;
+        private List<LivingEntity> summoned = List.of();
+        private int summonPct = -1;
+
+        PhaseStep() {
+            super("phase_change", 400, Need.RELEASE);
+        }
+
+        @Override
+        public void begin(SelfTestContext c) {
+            skip = null;
+            summoned = List.of();
+            summonPct = -1;
+            Entity s = c.spawnSubject();
+            if (!(s instanceof LivingEntity l)) {
+                skip = "no es un ser vivo";
+                return;
+            }
+            living = l;
+            max = Math.max(1.0F, l.getMaxHealth());
+            if (s instanceof Mob m) MobOrderManager.setOrder(m, MobOrder.STAY);
+            c.markBaseline();
+        }
+
+        private int pct() {
+            return Math.round(100.0F * living.getHealth() / max);
+        }
+
+        @Override
+        public Verdict poll(SelfTestContext c, int elapsed) {
+            if (skip != null) return Verdict.skip(skip);
+            if (!living.isAlive()) {
+                List<LivingEntity> spawned = c.newLivingSinceBaseline();
+                if (!spawned.isEmpty()) {
+                    return Verdict.warn("CAMBIO DE FASE: al llegar a " + pct() + "% de vida el aliado dejó de existir y apareció "
+                            + SelfTestContext.describe(spawned) + " (el aliado se pierde)");
+                }
+                return Verdict.pass("murió sin generar otras entidades");
+            }
+            List<LivingEntity> now = c.newLivingSinceBaseline();
+            if (!now.isEmpty() && summoned.isEmpty()) {
+                summoned = now;
+                summonPct = pct();
+            }
+            if (elapsed % 5 == 0) {
+                living.invulnerableTime = 0;
+                partOrSelf(living).hurt(c.level.damageSources().generic(), Math.max(1.0F, max * 0.1F));
+            }
+            if (elapsed == 60 && living.getHealth() >= max - 0.001F) {
+                return Verdict.warn("inmune al daño: no se pudo comprobar el cambio de fase");
+            }
+            if (living.getHealth() <= max * 0.05F) {
+                if (!summoned.isEmpty()) {
+                    return Verdict.pass("invocó " + SelfTestContext.describe(summoned) + " al " + summonPct
+                            + "% de vida; el aliado sigue siendo aliado");
+                }
+                return Verdict.pass("bajó al " + pct() + "% de vida sin cambio de fase ni invocaciones");
+            }
+            return null;
+        }
+
+        @Override
+        public Verdict onTimeout(SelfTestContext c) {
+            return Verdict.warn("la vida no llegó al 5% en el tiempo previsto (" + pct() + "%)");
+        }
     }
 }

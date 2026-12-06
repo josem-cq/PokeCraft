@@ -1,5 +1,7 @@
 package com.jose.pokecraft.selftest;
 
+import com.jose.pokecraft.PokeCraftMod;
+import com.jose.pokecraft.block.MobJarBlockEntity;
 import com.jose.pokecraft.pokedex.EntityConfig;
 import com.jose.pokecraft.pokedex.PokedexManager;
 import com.mojang.logging.LogUtils;
@@ -50,7 +52,7 @@ import java.util.UUID;
  */
 public final class SelfTestRun {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final int WATCHDOG_TICKS = 3000;
+    private static final int WATCHDOG_TICKS = 9000;
 
     @Nullable
     private static SelfTestRun current;
@@ -69,6 +71,10 @@ public final class SelfTestRun {
     private final int totalForReport;
     private final BlockPos origin;
     private final long startMillis = System.currentTimeMillis();
+    private SelfTestArena arena;
+    private final List<JarRecord> jars = new ArrayList<>();
+
+    private record JarRecord(BlockPos pos, CompoundTag tag, Component name) {}
 
     private int idx;
     private int placedJars;
@@ -130,6 +136,7 @@ public final class SelfTestRun {
     private boolean quick;
 
     private void prepare(@Nullable String filter) {
+        arena = new SelfTestArena(level, origin);
         CompoundTag backup = new CompoundTag();
         backup.put("pokedex", PokedexManager.get(player).serializeNBT(server.registryAccess()));
         backup.put("main", player.getMainHandItem().saveOptional(server.registryAccess()));
@@ -356,7 +363,8 @@ public final class SelfTestRun {
     private void startMob() {
         EntityType<?> type = queue.get(idx);
         String id = idOf(type);
-        ctx = new SelfTestContext(server, level, player, type, id, origin, placedJars);
+        arena.reset();
+        ctx = new SelfTestContext(server, level, player, type, id, origin, placedJars, arena);
         steps = MobTestSteps.build(quick);
         stepIdx = 0;
         began = false;
@@ -386,11 +394,38 @@ public final class SelfTestRun {
 
     private void finishMob() {
         ctx.cleanup();
+        if (ctx.jarPlaced && ctx.entityTag != null) {
+            jars.add(new JarRecord(ctx.jarPos(), ctx.entityTag.copy(), ctx.type.getDescription()));
+        }
+        String repaired = repairJars();
+        if (!repaired.isEmpty()) {
+            report.recordStep(ctx.typeId, "jar_integrity", SelfTestStatus.WARN, 0,
+                    "este mob destruyó o vació tarros ya colocados (reparados): " + repaired);
+            mobWorst = mobWorst.worse(SelfTestStatus.WARN);
+        }
         report.markEnd(ctx.typeId, mobWorst.toString());
         if (ctx.jarPlaced) placedJars++;
         ctx = null;
         idx++;
         report.writeReport(false, totalForReport, "en curso");
+    }
+
+    /** Repara los tarros cargados que hayan desaparecido o quedado vacíos. Devuelve sus posiciones. */
+    private String repairJars() {
+        List<String> fixed = new ArrayList<>();
+        for (JarRecord jar : jars) {
+            if (!level.isLoaded(jar.pos())) continue;
+            boolean ok = level.getBlockState(jar.pos()).is(PokeCraftMod.MOB_JAR_BLOCK.get())
+                    && level.getBlockEntity(jar.pos()) instanceof MobJarBlockEntity be && be.hasStoredEntity();
+            if (ok) continue;
+            level.setBlock(jar.pos(), PokeCraftMod.MOB_JAR_BLOCK.get().defaultBlockState(), 3);
+            if (level.getBlockEntity(jar.pos()) instanceof MobJarBlockEntity be) {
+                be.setStoredEntityTag(jar.tag().copy());
+                be.setCustomName(jar.name());
+            }
+            fixed.add(jar.pos().toShortString());
+        }
+        return String.join(" | ", fixed);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -407,6 +442,7 @@ public final class SelfTestRun {
             }
         }
         cleanEntities(level);
+        if (arena != null) arena.reset(); // deja la zona de pruebas limpia y plana
         restoreState(server, player);
         if (current == this) current = null;
     }

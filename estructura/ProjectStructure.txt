@@ -126,6 +126,7 @@ PokeCraft/
 │   │   │               │   └── StrengthClassifier.java
 │   │   │               ├── selftest/
 │   │   │               │   ├── MobTestSteps.java
+│   │   │               │   ├── SelfTestArena.java
 │   │   │               │   ├── SelfTestCommand.java
 │   │   │               │   ├── SelfTestContext.java
 │   │   │               │   ├── SelfTestReport.java
