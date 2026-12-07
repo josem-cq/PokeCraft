@@ -4,7 +4,9 @@
   "package": "com.jose.pokecraft.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "EntityMixin"
+    "EntityMixin",
+    "ShootTongueMixin",
+    "BreezeMixin"
   ],
   "injectors": {
     "defaultRequire": 1
