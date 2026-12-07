@@ -62,11 +62,13 @@ public final class MobTestSteps {
         steps.add(xpKill());
         steps.add(levelUp());
         steps.add(new PhaseStep());
+        steps.add(followOwner());
         if (!quick) {
             steps.add(new CombatStep("protect_self", CombatStep.Scenario.PROTECT_SELF));
             steps.add(new CombatStep("protect_owner", CombatStep.Scenario.PROTECT_OWNER));
             steps.add(new CombatStep("attack", CombatStep.Scenario.ATTACK));
             steps.add(new CombatStep("direct_attack", CombatStep.Scenario.DIRECT));
+            steps.add(new CombatStep("attack_same_type", CombatStep.Scenario.SAME_TYPE));
             steps.add(directCancel());
         }
         steps.add(recapturePersist());
@@ -451,7 +453,7 @@ public final class MobTestSteps {
 
     /** Protección (propia / del dueño), ataque y ataque directo contra un cerdo sin IA. */
     private static final class CombatStep extends SelfTestStep {
-        enum Scenario { PROTECT_SELF, PROTECT_OWNER, ATTACK, DIRECT }
+        enum Scenario { PROTECT_SELF, PROTECT_OWNER, ATTACK, DIRECT, SAME_TYPE }
 
         private final Scenario scenario;
         private Mob mob;
@@ -460,6 +462,7 @@ public final class MobTestSteps {
         private int aggroTick;
         private int deadTick;
         private String otherTarget;
+        private boolean damaged;
 
         CombatStep(String id, Scenario scenario) {
             super(id, KILL_LIMIT, Need.RELEASE);
@@ -472,6 +475,7 @@ public final class MobTestSteps {
             aggroTick = -1;
             deadTick = -1;
             otherTarget = null;
+            damaged = false;
             Entity s = c.spawnSubject();
             String reason = combatSkipReason(c, s);
             if (reason != null) {
@@ -479,15 +483,17 @@ public final class MobTestSteps {
                 return;
             }
             mob = (Mob) s;
-            dummy = c.spawnDummy();
+            dummy = scenario == Scenario.SAME_TYPE ? c.spawnWildTwin() : c.spawnDummy();
             if (dummy == null) {
-                early = Verdict.fail("no se pudo crear el blanco");
+                early = scenario == Scenario.SAME_TYPE
+                        ? Verdict.skip("no se pudo crear una copia salvaje del mismo tipo")
+                        : Verdict.fail("no se pudo crear el blanco");
                 return;
             }
             c.markBaseline();
             switch (scenario) {
                 case PROTECT_SELF, PROTECT_OWNER -> MobOrderManager.setOrder(mob, MobOrder.PROTECT);
-                case ATTACK -> MobOrderManager.setOrder(mob, MobOrder.ATTACK);
+                case ATTACK, SAME_TYPE -> MobOrderManager.setOrder(mob, MobOrder.ATTACK);
                 case DIRECT -> {
                     c.holdOnly(new ItemStack(PokeCraftMod.TRAINING_STAFF.get()));
                     c.post(new AttackEntityEvent(c.player, dummy));
@@ -529,12 +535,14 @@ public final class MobTestSteps {
                 aggroTick = elapsed;
                 if (mob.getTarget() != dummy) otherTarget = mob.getTarget().getType().builtInRegistryHolder().key().location().toString();
             }
+            if (!damaged && dummy.getHealth() < dummy.getMaxHealth() - 0.001F) damaged = true;
             if (deadTick < 0 && !dummy.isAlive()) deadTick = elapsed;
 
             if (deadTick >= 0) {
                 String seen = aggroTick >= 0 ? "agro en tick " + aggroTick : "murió sin observar objetivo";
                 if (scenario != Scenario.DIRECT) {
-                    return Verdict.pass(seen + ", blanco eliminado en tick " + deadTick);
+                    return Verdict.pass(seen + ", blanco eliminado en tick " + deadTick
+                            + (scenario == Scenario.SAME_TYPE ? " (copia salvaje del mismo tipo)" : ""));
                 }
                 if (MobOrderManager.getDirectTargetId(mob) == null) {
                     return Verdict.pass(seen + ", blanco eliminado en tick " + deadTick + ", ataque directo limpiado");
@@ -552,6 +560,9 @@ public final class MobTestSteps {
 
         @Override
         public Verdict onTimeout(SelfTestContext c) {
+            if (scenario == Scenario.SAME_TYPE && aggroTick >= 0 && !damaged) {
+                return Verdict.warn("apuntó a la copia salvaje del mismo tipo pero no le hizo daño en " + KILL_LIMIT + " ticks");
+            }
             if (aggroTick >= 0) {
                 return Verdict.warn((otherTarget != null ? "apuntó a otro objetivo (" + otherTarget + ")" : "apuntó al blanco")
                         + " en el tick " + aggroTick + " pero el blanco no murió en " + KILL_LIMIT
@@ -726,6 +737,65 @@ public final class MobTestSteps {
             jar.setCustomName(c.type.getDescription());
             return summary(problems, warnings, "meter y sacar del tarro funciona; tarro " + c.jarSlot + " colocado");
         });
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Seguir al dueño
+    // ---------------------------------------------------------------------------------------------
+
+    /** El aliado aparece a 16 bloques del dueño en modo seguir y debe acercarse al menos 5 bloques. */
+    private static SelfTestStep followOwner() {
+        return new SelfTestStep("follow_owner", 1200, Need.RELEASE) {
+            private Mob mob;
+            private String skip;
+            private double start;
+            private double best;
+
+            @Override
+            public void begin(SelfTestContext c) {
+                skip = null;
+                mob = null;
+                Entity s = c.entityTag == null ? null : c.spawnSubjectAt(c.entityTag, c.farPos());
+                if (!(s instanceof Mob m)) {
+                    skip = "no es un Mob";
+                    return;
+                }
+                if (isWaterType(c)) {
+                    skip = "criatura acuática: no se mueve en tierra";
+                    return;
+                }
+                double speed = 0.0D;
+                if (m.getAttributes().hasAttribute(Attributes.MOVEMENT_SPEED)) speed = m.getAttributeValue(Attributes.MOVEMENT_SPEED);
+                if (m.getAttributes().hasAttribute(Attributes.FLYING_SPEED)) speed = Math.max(speed, m.getAttributeValue(Attributes.FLYING_SPEED));
+                if (speed <= 0.0D) {
+                    skip = "el mob no se mueve (velocidad 0)";
+                    return;
+                }
+                mob = m;
+                MobOrderManager.setOrder(mob, MobOrder.FOLLOW);
+                start = mob.distanceTo(c.player);
+                best = start;
+            }
+
+            @Override
+            public Verdict poll(SelfTestContext c, int elapsed) {
+                if (skip != null) return Verdict.skip(skip);
+                if (!mob.isAlive()) return Verdict.fail("el aliado murió mientras seguía al dueño (" + deathCause(mob) + ")");
+                best = Math.min(best, mob.distanceTo(c.player));
+                if (start - best >= 5.0D) {
+                    return Verdict.pass("siguió al dueño: de " + Math.round(start) + " a " + Math.round(best) + " bloques (tick " + elapsed + ")");
+                }
+                return null;
+            }
+
+            @Override
+            public Verdict onTimeout(SelfTestContext c) {
+                if (start - best >= 2.0D) {
+                    return Verdict.warn("se acercó poco al dueño: de " + Math.round(start) + " a " + Math.round(best) + " bloques");
+                }
+                return Verdict.fail("no siguió al dueño en modo seguir (distancia inicial " + Math.round(start) + ", mejor " + Math.round(best) + ")");
+            }
+        };
     }
 
     // ---------------------------------------------------------------------------------------------

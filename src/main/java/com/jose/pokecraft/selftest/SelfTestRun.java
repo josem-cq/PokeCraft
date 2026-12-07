@@ -90,7 +90,7 @@ public final class SelfTestRun {
     private boolean finished;
     private String currentStepId = "";
 
-    private SelfTestRun(ServerPlayer player, SelfTestReport report, List<EntityType<?>> queue, int total) {
+    private SelfTestRun(ServerPlayer player, SelfTestReport report, List<EntityType<?>> queue, int total, @Nullable BlockPos fixedOrigin) {
         this.server = player.server;
         this.ownerId = player.getUUID();
         this.player = player;
@@ -98,7 +98,7 @@ public final class SelfTestRun {
         this.report = report;
         this.queue = queue;
         this.totalForReport = total;
-        this.origin = player.blockPosition();
+        this.origin = fixedOrigin != null ? fixedOrigin : player.blockPosition();
     }
 
     public static String idOf(EntityType<?> type) {
@@ -109,24 +109,48 @@ public final class SelfTestRun {
     // Arranque
     // ---------------------------------------------------------------------------------------------
 
-    /** Tipos capturables (true en EntityConfig) que cumplen el filtro (subcadena del id) y no están ya terminados. */
+    /**
+     * ¿El tipo cumple el filtro? El filtro es una lista separada por comas: {@code mod:all} (todo el mod),
+     * {@code mod:entidad} (id exacto) o, sin ":", una subcadena del id. Vacío o {@code all} = todos.
+     */
+    public static boolean matchesFilter(@Nullable String filter, EntityType<?> type) {
+        if (filter == null || filter.isBlank()) return true;
+        String id = idOf(type);
+        String ns = BuiltInRegistries.ENTITY_TYPE.getKey(type).getNamespace();
+        for (String raw : filter.split(",")) {
+            String token = raw.trim().toLowerCase(java.util.Locale.ROOT);
+            if (token.isEmpty() || token.equals("all") || token.equals("*")) return true;
+            int colon = token.indexOf(':');
+            if (colon < 0) {
+                if (id.contains(token)) return true;
+            } else if (token.endsWith(":all") || token.endsWith(":*")) {
+                if (ns.equals(token.substring(0, colon))) return true;
+            } else if (id.equals(token)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Tipos capturables (true en EntityConfig) que cumplen el filtro y no están ya terminados: minecraft primero, luego alfabético. */
     public static List<EntityType<?>> buildQueue(@Nullable String filter, Set<String> skipIds) {
         List<EntityType<?>> list = new ArrayList<>();
         for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
             if (type == EntityType.PLAYER || !EntityConfig.isEnabled(type)) continue;
             String id = idOf(type);
-            if (filter != null && !filter.isBlank() && !id.contains(filter)) continue;
+            if (!matchesFilter(filter, type)) continue;
             if (skipIds.contains(id)) continue;
             list.add(type);
         }
-        list.sort(Comparator.comparing(SelfTestRun::idOf));
+        list.sort(Comparator.<EntityType<?>, Boolean>comparing(t -> !BuiltInRegistries.ENTITY_TYPE.getKey(t).getNamespace().equals("minecraft"))
+                .thenComparing(SelfTestRun::idOf));
         return list;
     }
 
     /** Arranca una ejecución (las comprobaciones previas las hace el comando). */
     public static SelfTestRun start(ServerPlayer player, SelfTestReport report, List<EntityType<?>> queue,
-                                    int total, @Nullable String filter, boolean quick) {
-        SelfTestRun run = new SelfTestRun(player, report, queue, total);
+                                    int total, @Nullable String filter, boolean quick, @Nullable BlockPos fixedOrigin) {
+        SelfTestRun run = new SelfTestRun(player, report, queue, total, fixedOrigin);
         run.quick = quick;
         run.prepare(filter);
         current = run;
@@ -135,10 +159,25 @@ public final class SelfTestRun {
 
     private boolean quick;
 
+    /** Velocidad del servidor durante la prueba (equivale a {@code /tick rate 10000}: lo más rápido posible). */
+    private static final float TEST_TICK_RATE = 10000.0F;
+
+    /** Noche y cielo despejado (equivale a {@code time set night} + {@code weather clear}); se repite tras cada mob. */
+    private void applyEnvironment() {
+        level.setWeatherParameters(6000, 0, false, false);
+        level.setDayTime(18000L); // de noche: los no-muertos no arden con el sol durante la prueba
+    }
+
     private void prepare(@Nullable String filter) {
+        boolean fresh = queue.size() == totalForReport;
+        if (fresh) {
+            // ejecución nueva (no resume): quita tarros y barrera de ejecuciones anteriores antes de medir el terreno
+            Properties old = SelfTestReport.readState();
+            if (old.getProperty("origin.x") != null) cleanZone(server, old, player);
+        }
         arena = new SelfTestArena(level, origin);
-        if (queue.size() == totalForReport) {
-            arena.clearJarRow(totalForReport); // ejecución nueva (no resume): quita tarros de ejecuciones anteriores
+        if (fresh) {
+            arena.clearJarRow(totalForReport);
         }
         CompoundTag backup = new CompoundTag();
         backup.put("pokedex", PokedexManager.get(player).serializeNBT(server.registryAccess()));
@@ -163,12 +202,20 @@ public final class SelfTestRun {
         st.setProperty("filter", filter == null ? "" : filter);
         st.setProperty("quick", Boolean.toString(quick));
         st.setProperty("total", Integer.toString(totalForReport));
+        st.setProperty("origin.x", Integer.toString(origin.getX()));
+        st.setProperty("origin.y", Integer.toString(origin.getY()));
+        st.setProperty("origin.z", Integer.toString(origin.getZ()));
+        st.setProperty("jarCount", Integer.toString(totalForReport));
+        st.setProperty("rule.doWeatherCycle", Boolean.toString(rules.getBoolean(GameRules.RULE_WEATHER_CYCLE)));
+        st.setProperty("tickRate", Float.toString(server.tickRateManager().tickrate()));
         SelfTestReport.writeState(st);
 
         rules.getRule(GameRules.RULE_MOBGRIEFING).set(false, server);
         rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, server);
         rules.getRule(GameRules.RULE_DAYLIGHT).set(false, server);
-        level.setDayTime(18000L); // de noche: los no-muertos no arden con el sol durante la prueba
+        rules.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, server);
+        server.tickRateManager().setTickRate(TEST_TICK_RATE);
+        applyEnvironment();
 
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
@@ -191,6 +238,13 @@ public final class SelfTestRun {
         rules.getRule(GameRules.RULE_MOBGRIEFING).set(Boolean.parseBoolean(st.getProperty("rule.mobGriefing", "true")), server);
         rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(Boolean.parseBoolean(st.getProperty("rule.doMobSpawning", "true")), server);
         rules.getRule(GameRules.RULE_DAYLIGHT).set(Boolean.parseBoolean(st.getProperty("rule.doDaylightCycle", "true")), server);
+        rules.getRule(GameRules.RULE_WEATHER_CYCLE).set(Boolean.parseBoolean(st.getProperty("rule.doWeatherCycle", "true")), server);
+        try {
+            String rate = st.getProperty("tickRate");
+            if (rate != null) server.tickRateManager().setTickRate(Float.parseFloat(rate));
+        } catch (RuntimeException e) {
+            LOGGER.warn("No se pudo restaurar el tick rate", e);
+        }
         try {
             ServerLevel dim = server.getLevel(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(st.getProperty("dim", "minecraft:overworld"))));
             if (dim != null) dim.setDayTime(Long.parseLong(st.getProperty("dayTime", "1000")));
@@ -251,6 +305,37 @@ public final class SelfTestRun {
         }
         restoreState(server, player);
         return recovered;
+    }
+
+    /**
+     * Quita tarros y muro de bedrock (a lo largo de los mobs probados, estén cargados o no los chunks) y deja plana la
+     * zona de pruebas. Usa el origen y la cantidad guardados en el estado; si faltan, usa la posición del jugador y
+     * 300 mobs. Devuelve cuántos bloques se cambiaron.
+     */
+    public static int cleanZone(MinecraftServer server, Properties st, @Nullable ServerPlayer player) {
+        ServerLevel dim = null;
+        BlockPos origin = null;
+        int count = 300;
+        try {
+            if (st.getProperty("origin.x") != null) {
+                origin = new BlockPos(Integer.parseInt(st.getProperty("origin.x")),
+                        Integer.parseInt(st.getProperty("origin.y", "0")), Integer.parseInt(st.getProperty("origin.z")));
+                dim = server.getLevel(ResourceKey.create(Registries.DIMENSION,
+                        ResourceLocation.parse(st.getProperty("dim", "minecraft:overworld"))));
+                count = Integer.parseInt(st.getProperty("jarCount", "300"));
+            }
+        } catch (RuntimeException e) {
+            LOGGER.warn("Estado del selftest ilegible; se usa la posición del jugador", e);
+            origin = null;
+            dim = null;
+        }
+        if (origin == null || dim == null) {
+            if (player == null) return 0;
+            dim = player.serverLevel();
+            origin = player.blockPosition();
+        }
+        SelfTestArena zone = new SelfTestArena(dim, origin);
+        return zone.cleanRow(count) + zone.reset();
     }
 
     /** Elimina del mundo los blancos y mobs de prueba. Devuelve cuántos. */
@@ -410,6 +495,7 @@ public final class SelfTestRun {
         if (ctx.jarPlaced) placedJars++;
         ctx = null;
         idx++;
+        applyEnvironment(); // por si el mob cambió la hora o el clima
         report.writeReport(false, totalForReport, "en curso");
     }
 

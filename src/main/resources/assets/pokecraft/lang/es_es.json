@@ -202,5 +202,7 @@
   "message.pokecraft.selftest.status_none": "Todavía no se ha ejecutado ningún selftest.",
   "message.pokecraft.selftest.previous_interrupted": "La ejecución anterior terminó de forma inesperada en %s (crash o cierre). Quedó registrado en: %s",
   "message.pokecraft.selftest.resume_none": "No hay una ejecución anterior que reanudar.",
-  "message.pokecraft.selftest.cleaned": "Selftest limpiado: %s entidades de prueba eliminadas y estado restaurado."
+  "message.pokecraft.selftest.cleaned": "Selftest limpiado: %s entidades de prueba eliminadas, %s bloques restaurados (tarros, muro de bedrock y terreno) y estado restaurado.",
+  "message.pokecraft.selftest.resume_other_dimension": "Para reanudar debes estar en la dimensión de la ejecución anterior (%s).",
+  "message.pokecraft.selftest.resumed_at_origin": "Te he llevado a la zona de pruebas original (%s) para reanudar."
 }

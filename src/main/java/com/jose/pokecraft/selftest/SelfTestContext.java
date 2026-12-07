@@ -179,6 +179,17 @@ public final class SelfTestContext {
     /** Libera un mob desde un NBT de entidad guardada con el flujo real del mod ({@code releaseEntity}). */
     @Nullable
     public Entity spawnSubjectFrom(CompoundTag source) {
+        return spawnSubjectAt(source, subjectPos());
+    }
+
+    /** Punto lejano (16 bloques al este) para la prueba de seguir al dueño. */
+    public BlockPos farPos() {
+        return ground(origin.getX() + 16, origin.getZ());
+    }
+
+    /** Igual que {@link #spawnSubjectFrom} pero en una posición concreta. */
+    @Nullable
+    public Entity spawnSubjectAt(CompoundTag source, BlockPos pos) {
         discardSubject();
         CompoundTag tag = source.copy();
         tag.remove("UUID");
@@ -187,7 +198,6 @@ public final class SelfTestContext {
         persistent.putBoolean(SUBJECT_KEY, true);
         tag.put(MobOrderManager.ENTITY_PERSISTENT_TAG, persistent);
 
-        BlockPos pos = subjectPos();
         if (!PokeballItem.releaseEntity(level, tag, pos, player)) {
             return null;
         }
@@ -225,6 +235,23 @@ public final class SelfTestContext {
         level.addFreshEntity(pig);
         dummy = pig;
         return pig;
+    }
+
+    /** Copia SALVAJE del mismo tipo que el mob de prueba, sin IA (para que no contraataque). Null si no se puede crear. */
+    @Nullable
+    public LivingEntity spawnWildTwin() {
+        discardDummy();
+        Entity e = type.spawn(level, dummyPos(), net.minecraft.world.entity.MobSpawnType.COMMAND);
+        if (!(e instanceof Mob twin)) {
+            if (e != null) e.discard();
+            return null;
+        }
+        twin.setNoAi(true);
+        twin.addTag(DUMMY_TAG);
+        twin.setPersistenceRequired();
+        twin.setSilent(true);
+        dummy = twin;
+        return twin;
     }
 
     @Nullable

@@ -89,6 +89,43 @@ public final class SelfTestArena {
         }
     }
 
+    /**
+     * Quita tarros y barrera de bedrock de una ejecución (cargue o no la zona: fuerza la carga de cada chunk) y deja el
+     * suelo como el original. Recorre {@code count} mobs de ancho (2 bloques por tarro). Incluye la fila antigua
+     * de tarros (8 bloques al norte) solo por encima del suelo. Devuelve cuántos bloques se cambiaron.
+     */
+    public int cleanRow(int count) {
+        int changed = 0;
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        int fromX = origin.getX() - 1;
+        int toX = origin.getX() + 2 * count + 2;
+        int[] rows = {origin.getZ() - JAR_OFFSET, origin.getZ() - WALL_OFFSET, origin.getZ() - WALL_OFFSET - 1};
+        for (int x = fromX; x <= toX; x++) {
+            for (int z : rows) {
+                level.getChunkAt(new BlockPos(x, 0, z));
+                for (int y = minY; y <= topY + WALL_HEIGHT + 4; y++) {
+                    pos.set(x, y, z);
+                    BlockState want = y < topY ? layers[y - minY] : air;
+                    if (level.getBlockState(pos) != want) {
+                        level.setBlock(pos, want, FLAGS);
+                        changed++;
+                    }
+                }
+            }
+            int legacyZ = origin.getZ() - 8;
+            level.getChunkAt(new BlockPos(x, 0, legacyZ));
+            for (int y = topY; y <= topY + 4; y++) {
+                pos.set(x, y, legacyZ);
+                if (!level.getBlockState(pos).isAir()) {
+                    level.setBlock(pos, air, FLAGS);
+                    changed++;
+                }
+            }
+        }
+        return changed;
+    }
+
     /** Barrera de bedrock (2 de grosor) desde el fondo del mundo hasta {@link #WALL_HEIGHT} sobre el suelo. */
     public void buildWall(int fromX, int toX) {
         BlockState bedrock = Blocks.BEDROCK.defaultBlockState();

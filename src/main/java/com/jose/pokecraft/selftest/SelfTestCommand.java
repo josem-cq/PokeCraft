@@ -5,6 +5,12 @@ import com.jose.pokecraft.ai.MobOrderManager;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import com.jose.pokecraft.pokedex.EntityConfig;
+import java.util.TreeSet;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -31,7 +37,8 @@ import java.util.UUID;
  * {@code /pokecraft selftest <run|quick|resume|stop|status|clean>} (operador, nivel 2).
  *
  * <ul>
- *   <li>{@code run [filtro]}: prueba completa de todos los mobs capturables (el filtro es una subcadena del id).</li>
+ *   <li>{@code run [filtro]}: prueba completa de los mobs capturables. El filtro es una lista separada por comas:
+ *       {@code mod:all}, {@code mod:entidad} o una subcadena del id. Orden: minecraft primero, luego alfabético.</li>
  *   <li>{@code quick [filtro]}: igual pero sin los pasos de combate (mucho más rápido).</li>
  *   <li>{@code resume}: continúa la última ejecución interrumpida (omite mobs terminados y los que crashearon).</li>
  *   <li>{@code stop} / {@code status} / {@code clean}.</li>
@@ -43,6 +50,19 @@ public final class SelfTestCommand {
 
     private static final String KEY = "message.pokecraft.selftest.";
 
+    /** Sugiere {@code mod:all} y los ids capturables, tras la última coma del filtro. */
+    private static final SuggestionProvider<CommandSourceStack> FILTER_SUGGESTIONS = (ctx, builder) -> {
+        String remaining = builder.getRemaining();
+        int comma = remaining.lastIndexOf(',');
+        Set<String> options = new TreeSet<>();
+        for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
+            if (type == EntityType.PLAYER || !EntityConfig.isEnabled(type)) continue;
+            options.add(SelfTestRun.idOf(type));
+            options.add(BuiltInRegistries.ENTITY_TYPE.getKey(type).getNamespace() + ":all");
+        }
+        return SharedSuggestionProvider.suggest(options, builder.createOffset(builder.getStart() + comma + 1));
+    };
+
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> d = event.getDispatcher();
@@ -51,11 +71,11 @@ public final class SelfTestCommand {
                 .then(Commands.literal("selftest")
                         .then(Commands.literal("run")
                                 .executes(c -> run(c, null, false, false))
-                                .then(Commands.argument("filter", StringArgumentType.word())
+                                .then(Commands.argument("filter", StringArgumentType.greedyString()).suggests(FILTER_SUGGESTIONS)
                                         .executes(c -> run(c, StringArgumentType.getString(c, "filter"), false, false))))
                         .then(Commands.literal("quick")
                                 .executes(c -> run(c, null, true, false))
-                                .then(Commands.argument("filter", StringArgumentType.word())
+                                .then(Commands.argument("filter", StringArgumentType.greedyString()).suggests(FILTER_SUGGESTIONS)
                                         .executes(c -> run(c, StringArgumentType.getString(c, "filter"), true, false))))
                         .then(Commands.literal("resume").executes(c -> run(c, null, false, true)))
                         .then(Commands.literal("stop").executes(SelfTestCommand::stop))
@@ -96,6 +116,7 @@ public final class SelfTestCommand {
         if (!allies.isEmpty()) return fail(c, "allies_present", allies.size());
 
         SelfTestReport report;
+        BlockPos fixedOrigin = null;
         Set<String> skip = Set.of();
         String usedFilter = filter;
         boolean usedQuick = quick;
@@ -106,6 +127,22 @@ public final class SelfTestCommand {
             usedFilter = st.getProperty("filter", "");
             usedQuick = Boolean.parseBoolean(st.getProperty("quick", "false"));
             skip = report.finishedIds();
+            if (st.getProperty("origin.x") != null) {
+                // se reanuda en la misma zona (los tarros ya colocados siguen allí)
+                try {
+                    if (!level.dimension().location().toString().equals(st.getProperty("dim", level.dimension().location().toString()))) {
+                        return fail(c, "resume_other_dimension", st.getProperty("dim"));
+                    }
+                    fixedOrigin = new BlockPos(Integer.parseInt(st.getProperty("origin.x")),
+                            Integer.parseInt(st.getProperty("origin.y", "0")), Integer.parseInt(st.getProperty("origin.z")));
+                    if (fixedOrigin.distSqr(player.blockPosition()) > 4) {
+                        player.teleportTo(fixedOrigin.getX() + 0.5D, fixedOrigin.getY(), fixedOrigin.getZ() + 0.5D);
+                        say(c, "resumed_at_origin", fixedOrigin.toShortString());
+                    }
+                } catch (NumberFormatException e) {
+                    fixedOrigin = null;
+                }
+            }
         } else {
             report = SelfTestReport.create();
         }
@@ -114,7 +151,7 @@ public final class SelfTestCommand {
         if (queue.isEmpty()) return fail(c, "nothing");
 
         int total = queue.size() + skip.size();
-        SelfTestRun.start(player, report, queue, total, usedFilter, usedQuick);
+        SelfTestRun.start(player, report, queue, total, usedFilter, usedQuick, fixedOrigin);
         say(c, "started", queue.size(), report.reportPathForChat());
         return queue.size();
     }
@@ -145,7 +182,8 @@ public final class SelfTestCommand {
         ServerPlayer player = c.getSource().getPlayer();
         SelfTestRun.recoverPrevious(c.getSource().getServer(), player);
         int removed = player != null ? SelfTestRun.cleanEntities(player.serverLevel()) : 0;
-        say(c, "cleaned", removed);
+        int blocks = SelfTestRun.cleanZone(c.getSource().getServer(), SelfTestReport.readState(), player);
+        say(c, "cleaned", removed, blocks);
         return removed;
     }
 

@@ -202,5 +202,7 @@
   "message.pokecraft.selftest.status_none": "No selftest has been run yet.",
   "message.pokecraft.selftest.previous_interrupted": "The previous run ended unexpectedly at %s (crash or shutdown). Recorded in: %s",
   "message.pokecraft.selftest.resume_none": "There is no previous run to resume.",
-  "message.pokecraft.selftest.cleaned": "Selftest cleaned: %s test entities removed and state restored."
+  "message.pokecraft.selftest.cleaned": "Selftest cleaned: %s test entities removed, %s blocks restored (jars, bedrock wall and terrain) and state restored.",
+  "message.pokecraft.selftest.resume_other_dimension": "To resume you must be in the dimension of the previous run (%s).",
+  "message.pokecraft.selftest.resumed_at_origin": "You were taken to the original test zone (%s) to resume."
 }
