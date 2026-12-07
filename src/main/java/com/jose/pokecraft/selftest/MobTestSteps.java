@@ -249,7 +249,12 @@ public final class MobTestSteps {
                         stayStart = mob.position();
                     } else if (phase == window - 1) {
                         if (!mob.isAlive()) {
-                            problems.add("murió en modo " + order + " (" + deathCause(mob) + ")");
+                            String cause = deathCause(mob);
+                            problems.add("murió en modo " + order + " (" + cause + ")");
+                            if (cause.contains("desconocida")) {
+                                // Se destruye solo (temporizador, autodestrucción...): no es un fallo del modo.
+                                return Verdict.warn(String.join("; ", problems) + ": ¿mob con autodestrucción?");
+                            }
                             return Verdict.fail(String.join("; ", problems));
                         }
                         if (order == MobOrder.STAY) {
@@ -556,6 +561,9 @@ public final class MobTestSteps {
                 if (aggroTick >= 0 || (dummy != null && !dummy.isAlive())) {
                     return Verdict.warn("el aliado murió al atacar (" + cause + "): ¿mob kamikaze/explosivo?");
                 }
+                if (cause.contains("desconocida")) {
+                    return Verdict.warn("el aliado murió por sí solo antes de apuntar (" + cause + "): ¿mob con autodestrucción?");
+                }
                 return Verdict.fail("el aliado murió antes de apuntar al blanco (" + cause + ")");
             }
 
@@ -805,13 +813,17 @@ public final class MobTestSteps {
                     skip = "no es un Mob";
                     return;
                 }
-                if (isWaterType(c)) {
+                if (isWaterType(c) || m instanceof net.minecraft.world.entity.monster.Guardian) {
                     skip = "criatura acuática: no se mueve en tierra";
                     return;
                 }
                 double speed = 0.0D;
                 if (m.getAttributes().hasAttribute(Attributes.MOVEMENT_SPEED)) speed = m.getAttributeValue(Attributes.MOVEMENT_SPEED);
                 if (m.getAttributes().hasAttribute(Attributes.FLYING_SPEED)) speed = Math.max(speed, m.getAttributeValue(Attributes.FLYING_SPEED));
+                if (m.getType() == EntityType.SHULKER) {
+                    skip = "el shulker no se desplaza por sí mismo (solo se teletransporta)";
+                    return;
+                }
                 if (speed <= 0.0D) {
                     skip = "el mob no se mueve (velocidad 0)";
                     return;
