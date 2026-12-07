@@ -91,6 +91,11 @@ public final class MobTestSteps {
         return mob.getAttributes().hasAttribute(Attributes.ATTACK_DAMAGE);
     }
 
+    /** Distancia en el plano horizontal (el jugador puede estar a otra altura que el suelo de la arena). */
+    private static double horizontal(Entity a, Entity b) {
+        return Math.sqrt(a.distanceToSqr(b.getX(), a.getY(), b.getZ()));
+    }
+
     private static boolean isWaterType(SelfTestContext c) {
         MobCategory cat = c.type.getCategory();
         return cat == MobCategory.WATER_CREATURE || cat == MobCategory.WATER_AMBIENT
@@ -552,6 +557,11 @@ public final class MobTestSteps {
                 }
                 return null;
             }
+            if (aggroTick < 0 && elapsed > AGGRO_LIMIT && scenario == Scenario.SAME_TYPE
+                    && (mob.isAlliedTo(dummy) || !mob.canAttack(dummy))) {
+                // Regla del juego/mod (misma facción o equipo): no es un fallo de PokeCraft.
+                return Verdict.warn("el mob considera aliada a su copia salvaje (misma facción/equipo) y no puede atacarla: regla del juego o del mod original");
+            }
             if (aggroTick < 0 && elapsed > AGGRO_LIMIT) {
                 return Verdict.fail("no apuntó al blanco en " + AGGRO_LIMIT + " ticks (objetivo actual: " + mob.getTarget() + ")");
             }
@@ -773,7 +783,7 @@ public final class MobTestSteps {
                 }
                 mob = m;
                 MobOrderManager.setOrder(mob, MobOrder.FOLLOW);
-                start = mob.distanceTo(c.player);
+                start = horizontal(mob, c.player);
                 best = start;
             }
 
@@ -781,7 +791,7 @@ public final class MobTestSteps {
             public Verdict poll(SelfTestContext c, int elapsed) {
                 if (skip != null) return Verdict.skip(skip);
                 if (!mob.isAlive()) return Verdict.fail("el aliado murió mientras seguía al dueño (" + deathCause(mob) + ")");
-                best = Math.min(best, mob.distanceTo(c.player));
+                best = Math.min(best, horizontal(mob, c.player));
                 if (start - best >= 5.0D) {
                     return Verdict.pass("siguió al dueño: de " + Math.round(start) + " a " + Math.round(best) + " bloques (tick " + elapsed + ")");
                 }
