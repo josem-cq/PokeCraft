@@ -407,6 +407,14 @@ public final class MobOrderManager {
     public static void apply(Mob mob, MobOrder order) {
         if (mob.level().isClientSide) return;
 
+        // Un aliado no debe perderse por una conversión vanilla: piglin/hoglin se zombifican a los 15 s en el
+        // Overworld y el resultado ya no es un aliado.
+        if (mob instanceof net.minecraft.world.entity.monster.piglin.AbstractPiglin piglin) {
+            piglin.setImmuneToZombification(true);
+        } else if (mob instanceof net.minecraft.world.entity.monster.hoglin.Hoglin hoglin) {
+            hoglin.setImmuneToZombification(true);
+        }
+
         // 0. Guardar (una sola vez) las metas de objetivo nativas, para poder restaurarlas en el modo FREE.
         NativeTargetStashGoal stash = ensureNativeStash(mob);
 
@@ -547,6 +555,31 @@ public final class MobOrderManager {
     // ---------------------------------------------------------------------------------------------
     // Utilidades de IA
     // ---------------------------------------------------------------------------------------------
+
+    /**
+     * Fija el objetivo de ataque de un aliado. Además del campo nativo ({@code Mob.setTarget}) lo copia a la memoria
+     * ATTACK_TARGET del Brain: los mobs con Brain (warden, hoglin, piglin, rana, breeze...) atacan según esa memoria
+     * y no según el campo, así que sin esto una meta de objetivo "elegía" a la víctima y el mob ni se enteraba.
+     * Para mobs sin Brain propio la parte del Brain no hace nada.
+     */
+    public static void assignTarget(Mob mob, LivingEntity target) {
+        mob.setTarget(target);
+        syncBrainTarget(mob, target);
+    }
+
+    /** Copia el objetivo del campo nativo a la memoria ATTACK_TARGET (y, en el warden, a su gestor de ira). */
+    public static void syncBrainTarget(Mob mob, @Nullable LivingEntity target) {
+        if (target == null) return;
+        var brain = mob.getBrain();
+        boolean already = brain.getMemory(MemoryModuleType.ATTACK_TARGET).filter(t -> t == target).isPresent();
+        if (!already) {
+            brain.setMemory(MemoryModuleType.ATTACK_TARGET, target);
+        }
+        // El warden recalcula su objetivo desde su gestor de ira en cada tick: hay que enfadarlo con la víctima.
+        if (!already && mob instanceof net.minecraft.world.entity.monster.warden.Warden warden) {
+            warden.increaseAngerAt(target, net.minecraft.world.entity.monster.warden.AngerLevel.ANGRY.getMinimumAnger() + 20, false);
+        }
+    }
 
     public static void dropTarget(Mob mob) {
         mob.setTarget(null);

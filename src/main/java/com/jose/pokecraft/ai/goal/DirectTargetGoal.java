@@ -66,14 +66,18 @@ public class DirectTargetGoal extends TargetGoal implements ManagedGoal {
         }
         if (MobOrderManager.isIgnoredPlayer(victim)) return false; // pausa (ver canUse)
         this.targetMob = victim;
-        mob.setTarget(victim);
+        if (mob.getTarget() != victim) {
+            MobOrderManager.assignTarget(mob, victim);
+        } else {
+            MobOrderManager.syncBrainTarget(mob, victim); // por si el Brain borró su memoria
+        }
         return true;
     }
 
     @Override
     public void start() {
         // TargetGoal.start() no asigna el objetivo: hay que hacerlo explícitamente.
-        mob.setTarget(targetMob);
+        MobOrderManager.assignTarget(mob, targetMob);
         super.start();
     }
 }

@@ -20,6 +20,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
@@ -94,6 +95,32 @@ public final class MobTestSteps {
     /** Distancia en el plano horizontal (el jugador puede estar a otra altura que el suelo de la arena). */
     private static double horizontal(Entity a, Entity b) {
         return Math.sqrt(a.distanceToSqr(b.getX(), a.getY(), b.getZ()));
+    }
+
+    /** Objetivo del mob: el campo nativo o, en mobs con Brain, la memoria ATTACK_TARGET. */
+    private static LivingEntity currentTarget(Mob mob) {
+        LivingEntity t = mob.getTarget();
+        if (t != null) return t;
+        return mob.getBrain().getMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.ATTACK_TARGET).orElse(null);
+    }
+
+    /** Datos para entender por qué un mob no elige un blanco (se añaden al mensaje del fallo). */
+    private static String diag(Mob mob, LivingEntity dummy) {
+        StringBuilder sb = new StringBuilder("[diag ").append(mob.getClass().getSimpleName());
+        try {
+            sb.append(" canAttack=").append(mob.canAttack(dummy));
+            sb.append(" canAttackType=").append(mob.canAttackType(dummy.getType()));
+            sb.append(" aliado=").append(mob.isAlliedTo(dummy));
+            sb.append(" followRange=").append(mob.getAttributes().hasAttribute(Attributes.FOLLOW_RANGE)
+                    ? Math.round(mob.getAttributeValue(Attributes.FOLLOW_RANGE)) : "-");
+            sb.append(" dist=").append(Math.round(mob.distanceTo(dummy)));
+            sb.append(" LoS=").append(mob.getSensing().hasLineOfSight(dummy));
+            sb.append(" hijo=").append(mob.isBaby());
+            sb.append(" metas=").append(mob.targetSelector.getAvailableGoals().size());
+        } catch (RuntimeException e) {
+            sb.append(" error=").append(e.getClass().getSimpleName());
+        }
+        return sb.append(']').toString();
     }
 
     private static boolean isWaterType(SelfTestContext c) {
@@ -518,6 +545,8 @@ public final class MobTestSteps {
                 List<LivingEntity> spawned = c.newLivingSinceBaseline();
                 if (!spawned.isEmpty()) {
                     return Verdict.warn("CAMBIO DE FASE: el aliado dejó de existir y apareció " + SelfTestContext.describe(spawned)
+                            + (spawned.stream().anyMatch(e -> e.getType() == EntityType.ZOMBIFIED_PIGLIN || e.getType() == EntityType.ZOGLIN)
+                            ? " (zombificación vanilla en el Overworld)" : "")
                             + " (tick " + elapsed + ", agro " + (aggroTick >= 0 ? "sí" : "no") + ")");
                 }
                 String cause = deathCause(mob);
@@ -536,9 +565,9 @@ public final class MobTestSteps {
                     c.player.setLastHurtByMob(dummy);
                 }
             }
-            if (aggroTick < 0 && mob.getTarget() != null) {
+            if (aggroTick < 0 && currentTarget(mob) != null) {
                 aggroTick = elapsed;
-                if (mob.getTarget() != dummy) otherTarget = mob.getTarget().getType().builtInRegistryHolder().key().location().toString();
+                if (currentTarget(mob) != dummy) otherTarget = currentTarget(mob).getType().builtInRegistryHolder().key().location().toString();
             }
             if (!damaged && dummy.getHealth() < dummy.getMaxHealth() - 0.001F) damaged = true;
             if (deadTick < 0 && !dummy.isAlive()) deadTick = elapsed;
@@ -563,7 +592,7 @@ public final class MobTestSteps {
                 return Verdict.warn("el mob considera aliada a su copia salvaje (misma facción/equipo) y no puede atacarla: regla del juego o del mod original");
             }
             if (aggroTick < 0 && elapsed > AGGRO_LIMIT) {
-                return Verdict.fail("no apuntó al blanco en " + AGGRO_LIMIT + " ticks (objetivo actual: " + mob.getTarget() + ")");
+                return Verdict.fail("no apuntó al blanco en " + AGGRO_LIMIT + " ticks (objetivo actual: " + currentTarget(mob) + ") " + diag(mob, dummy));
             }
             return null;
         }

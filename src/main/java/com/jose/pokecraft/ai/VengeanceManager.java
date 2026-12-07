@@ -95,7 +95,7 @@ public final class VengeanceManager {
         mob.setHealth(mob.getMaxHealth());
         // Instala las metas de venganza (sustituyen a las del modo guardado, que no se modifica).
         MobOrderManager.apply(mob, MobOrderManager.getOrder(mob));
-        mob.setTarget(owner);
+        MobOrderManager.assignTarget(mob, owner);
 
         if (mob.level() instanceof ServerLevel level) {
             level.sendParticles(ParticleTypes.ANGRY_VILLAGER, mob.getX(), mob.getY(0.8D), mob.getZ(), 12, 0.4D, 0.4D, 0.4D, 0.0D);

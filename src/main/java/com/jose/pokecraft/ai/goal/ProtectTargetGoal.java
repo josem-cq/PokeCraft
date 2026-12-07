@@ -90,7 +90,7 @@ public class ProtectTargetGoal extends TargetGoal implements ManagedGoal {
     public void start() {
         // TargetGoal.start() NO asigna el objetivo (lo hacen las subclases vanilla, p. ej. HurtByTargetGoal):
         // hay que llamar a setTarget explícitamente o el mob nunca ataca.
-        this.mob.setTarget(candidate);
+        MobOrderManager.assignTarget(this.mob, candidate);
         this.targetMob = this.mob.getTarget();
         super.start();
     }
