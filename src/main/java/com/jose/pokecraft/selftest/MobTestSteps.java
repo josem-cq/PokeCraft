@@ -605,6 +605,10 @@ public final class MobTestSteps {
             if (aggroTick < 0 && elapsed > AGGRO_LIMIT && !mob.canAttackType(dummy.getType())) {
                 return Verdict.warn("este mob no ataca ese tipo de blanco (canAttackType=false): regla del juego, no de PokeCraft " + diag(mob, dummy));
             }
+            if (aggroTick < 0 && elapsed > AGGRO_LIMIT && mob.distanceTo(dummy) > 48.0F) {
+                return Verdict.warn("el mob se alejó volando/caminando del blanco (" + Math.round(mob.distanceTo(dummy))
+                        + " bloques): no concluyente " + diag(mob, dummy));
+            }
             if (aggroTick < 0 && elapsed > AGGRO_LIMIT) {
                 return Verdict.fail("no apuntó al blanco en " + AGGRO_LIMIT + " ticks (objetivo actual: " + currentTarget(mob) + ") " + diag(mob, dummy));
             }

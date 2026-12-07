@@ -22,6 +22,10 @@ import java.util.EnumSet;
 public class ProtectTargetGoal extends TargetGoal implements ManagedGoal {
     public enum Role { SELF, OWNER }
  
+    // Sin canAttackType/isAlliedTo del mob (p. ej. el breeze solo acepta jugadores y golems): la regla de objetivos
+    // la decide PokeCraft con isAllowedTarget, y los mixins hacen que el cerebro acepte el objetivo ya asignado.
+    private static final TargetingConditions PROTECT_CONDITIONS = TargetingConditions.forNonCombat();
+
     private final Role role;
     private LivingEntity candidate;
     private int lastSelfHurtTs;
@@ -83,7 +87,7 @@ public class ProtectTargetGoal extends TargetGoal implements ManagedGoal {
         return entity != null
                 && entity.isAlive()
                 && MobOrderManager.isAllowedTarget(mob, entity)
-                && canAttack(entity, TargetingConditions.DEFAULT);
+                && canAttack(entity, PROTECT_CONDITIONS);
     }
  
     @Override

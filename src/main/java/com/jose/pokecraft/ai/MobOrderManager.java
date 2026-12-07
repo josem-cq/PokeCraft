@@ -582,6 +582,10 @@ public final class MobOrderManager {
         if (refresh) {
             brain.setMemoryWithExpiry(MemoryModuleType.ANGRY_AT, target.getUUID(), 600L);
         }
+        // La rana herida entra en pánico (IS_PANICKING) y ShootTongue no arranca mientras dure: un aliado en combate no huye.
+        if (refresh && mob instanceof net.minecraft.world.entity.animal.frog.Frog) {
+            brain.eraseMemory(MemoryModuleType.IS_PANICKING);
+        }
         // El warden recalcula su objetivo desde su gestor de ira en cada tick: hay que enfadarlo con la víctima
         // (así "oye/huele" al atacante aunque no haga ruido ni esté cerca).
         if (refresh && mob instanceof net.minecraft.world.entity.monster.warden.Warden warden) {
