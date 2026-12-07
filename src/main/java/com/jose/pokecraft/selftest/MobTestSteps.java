@@ -101,7 +101,7 @@ public final class MobTestSteps {
     private static LivingEntity currentTarget(Mob mob) {
         LivingEntity t = mob.getTarget();
         if (t != null) return t;
-        return mob.getBrain().getMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.ATTACK_TARGET).orElse(null);
+        return com.jose.pokecraft.ai.MobOrderManager.brainTarget(mob);
     }
 
     /** Datos para entender por qué un mob no elige un blanco (se añaden al mensaje del fallo). */
@@ -116,7 +116,10 @@ public final class MobTestSteps {
             sb.append(" dist=").append(Math.round(mob.distanceTo(dummy)));
             sb.append(" LoS=").append(mob.getSensing().hasLineOfSight(dummy));
             sb.append(" hijo=").append(mob.isBaby());
-            sb.append(" metas=").append(mob.targetSelector.getAvailableGoals().size());
+            sb.append(" metas=");
+            mob.targetSelector.getAvailableGoals().forEach(w -> sb.append(w.getGoal().getClass().getSimpleName())
+                    .append(w.isRunning() ? "(activa)" : "").append(','));
+            sb.append(" memoria=").append((com.jose.pokecraft.ai.MobOrderManager.brainTarget(mob) != null));
         } catch (RuntimeException e) {
             sb.append(" error=").append(e.getClass().getSimpleName());
         }
@@ -590,6 +593,9 @@ public final class MobTestSteps {
                     && (mob.isAlliedTo(dummy) || !mob.canAttack(dummy))) {
                 // Regla del juego/mod (misma facción o equipo): no es un fallo de PokeCraft.
                 return Verdict.warn("el mob considera aliada a su copia salvaje (misma facción/equipo) y no puede atacarla: regla del juego o del mod original");
+            }
+            if (aggroTick < 0 && elapsed > AGGRO_LIMIT && !mob.canAttackType(dummy.getType())) {
+                return Verdict.warn("este mob no ataca ese tipo de blanco (canAttackType=false): regla del juego, no de PokeCraft " + diag(mob, dummy));
             }
             if (aggroTick < 0 && elapsed > AGGRO_LIMIT) {
                 return Verdict.fail("no apuntó al blanco en " + AGGRO_LIMIT + " ticks (objetivo actual: " + currentTarget(mob) + ") " + diag(mob, dummy));

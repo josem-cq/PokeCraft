@@ -563,7 +563,7 @@ public final class MobOrderManager {
      * Para mobs sin Brain propio la parte del Brain no hace nada.
      */
     public static void assignTarget(Mob mob, LivingEntity target) {
-        mob.setTarget(target);
+        if (mob.getTarget() != target) mob.setTarget(target);
         syncBrainTarget(mob, target);
     }
 
@@ -571,14 +571,32 @@ public final class MobOrderManager {
     public static void syncBrainTarget(Mob mob, @Nullable LivingEntity target) {
         if (target == null) return;
         var brain = mob.getBrain();
-        boolean already = brain.getMemory(MemoryModuleType.ATTACK_TARGET).filter(t -> t == target).isPresent();
+        // Brain.getMemory LANZA una excepción si el mob no registra esa memoria (p. ej. el allay): se comprueba antes.
+        boolean already = brainTarget(mob) == target;
+        boolean refresh = !already || mob.tickCount % 20 == 0;
         if (!already) {
             brain.setMemory(MemoryModuleType.ATTACK_TARGET, target);
         }
-        // El warden recalcula su objetivo desde su gestor de ira en cada tick: hay que enfadarlo con la víctima.
-        if (!already && mob instanceof net.minecraft.world.entity.monster.warden.Warden warden) {
+        // Piglin, hoglin y similares borran ATTACK_TARGET en cada tick si la víctima no es su ANGRY_AT (o un jugador):
+        // el objetivo parpadeaba (el piglin subía y bajaba el arma sin atacar). Con ANGRY_AT el Brain lo da por válido.
+        if (refresh) {
+            brain.setMemoryWithExpiry(MemoryModuleType.ANGRY_AT, target.getUUID(), 600L);
+        }
+        // El warden recalcula su objetivo desde su gestor de ira en cada tick: hay que enfadarlo con la víctima
+        // (así "oye/huele" al atacante aunque no haga ruido ni esté cerca).
+        if (refresh && mob instanceof net.minecraft.world.entity.monster.warden.Warden warden) {
             warden.increaseAngerAt(target, net.minecraft.world.entity.monster.warden.AngerLevel.ANGRY.getMinimumAnger() + 20, false);
         }
+    }
+
+    /** Memoria ATTACK_TARGET del Brain, o null si no la tiene o el mob no la registra (sin excepción). */
+    @Nullable
+    public static LivingEntity brainTarget(Mob mob) {
+        var brain = mob.getBrain();
+        if (!brain.checkMemory(MemoryModuleType.ATTACK_TARGET, net.minecraft.world.entity.ai.memory.MemoryStatus.VALUE_PRESENT)) {
+            return null;
+        }
+        return brain.getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null);
     }
 
     public static void dropTarget(Mob mob) {

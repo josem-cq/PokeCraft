@@ -12,9 +12,11 @@ import java.util.function.Predicate;
  * Selección de objetivo del modo Ataque: el vanilla NearestAttackableTargetGoal, marcado como gestionado, con dos
  * diferencias:
  *  - Condiciones NO de combate. Las de combate vanilla exigen además {@code Mob.canAttack/canAttackType/isAlliedTo},
- *    que muchos mobs con Brain (rana, hoglin, warden...) deniegan para cualquier cosa que no sea su presa habitual,
- *    así que en modo Ataque nunca elegían nada. Aquí el filtro lo pone el modo (aliados, jugadores, PVP...).
+ *    que algunos mobs deniegan para cualquier cosa que no sea su presa habitual. Aquí el filtro lo pone el modo
+ *    (aliados, jugadores, PVP...).
  *  - El objetivo se copia a la memoria ATTACK_TARGET del Brain (ver {@link MobOrderManager#assignTarget}).
+ *    Ojo: en mobs con Brain {@code Mob.getTarget()} lee esa memoria, así que la víctima elegida se toma del campo
+ *    propio de la meta ({@code target}/{@code targetMob}) y no de {@code getTarget()}.
  */
 public class AttackTargetGoal extends NearestAttackableTargetGoal<LivingEntity> implements ManagedGoal {
     private final Mob owner;
@@ -30,20 +32,22 @@ public class AttackTargetGoal extends NearestAttackableTargetGoal<LivingEntity> 
     @Override
     public void start() {
         super.start();
-        MobOrderManager.syncBrainTarget(owner, owner.getTarget());
+        LivingEntity picked = this.target;
+        if (picked != null) {
+            this.targetMob = picked;
+            MobOrderManager.assignTarget(owner, picked);
+        }
     }
 
     @Override
     public boolean canContinueToUse() {
         // TargetGoal.canContinueToUse vuelve a exigir Mob.canAttack; aquí solo importa el filtro del modo y el alcance.
-        LivingEntity target = owner.getTarget();
-        if (target == null) target = this.targetMob;
-        if (target == null || !target.isAlive() || !allowed.test(target)) return false;
+        LivingEntity victim = this.targetMob != null ? this.targetMob : owner.getTarget();
+        if (victim == null || !victim.isAlive() || !allowed.test(victim)) return false;
         double range = this.getFollowDistance();
-        if (owner.distanceToSqr(target) > range * range) return false;
-        this.targetMob = target;
-        if (owner.getTarget() != target) owner.setTarget(target);
-        MobOrderManager.syncBrainTarget(owner, target); // por si el Brain borró su memoria
+        if (owner.distanceToSqr(victim) > range * range) return false;
+        this.targetMob = victim;
+        MobOrderManager.assignTarget(owner, victim); // repone la memoria si el Brain la borró
         return true;
     }
 }
