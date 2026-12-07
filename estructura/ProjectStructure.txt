@@ -103,6 +103,8 @@ PokeCraft/
 │   │   │               │   └── MobSlot.java
 │   │   │               ├── menu/
 │   │   │               │   └── TrainingTableMenu.java
+│   │   │               ├── mixin/
+│   │   │               │   └── EntityMixin.java
 │   │   │               ├── network/
 │   │   │               │   ├── CancelDirectAttackPayload.java
 │   │   │               │   ├── DirectAttackRequestPayload.java
@@ -206,9 +208,10 @@ PokeCraft/
 │   │   │   │           ├── ultraball.json
 │   │   │   │           ├── wild_release.json
 │   │   │   │           └── xp_treat.json
-│   │   │   └── META-INF/
-│   │   │       ├── enumextensions.json
-│   │   │       └── mods.toml
+│   │   │   ├── META-INF/
+│   │   │   │   ├── enumextensions.json
+│   │   │   │   └── mods.toml
+│   │   │   └── pokecraft.mixins.json
 │   │   └── templates/
 │   │       └── META-INF/
 │   │           └── neoforge.mods.toml

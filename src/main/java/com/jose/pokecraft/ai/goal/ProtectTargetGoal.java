@@ -91,6 +91,11 @@ public class ProtectTargetGoal extends TargetGoal implements ManagedGoal {
         // TargetGoal.start() NO asigna el objetivo (lo hacen las subclases vanilla, p. ej. HurtByTargetGoal):
         // hay que llamar a setTarget explícitamente o el mob nunca ataca.
         MobOrderManager.assignTarget(this.mob, candidate);
+        // El warden se guía por vibraciones: se emite una al atacante para que lo "oiga" y lo fije.
+        if (this.mob instanceof net.minecraft.world.entity.monster.warden.Warden && candidate != null) {
+            this.mob.level().gameEvent(candidate,
+                    net.minecraft.world.level.gameevent.GameEvent.ENTITY_DAMAGE, candidate.position());
+        }
         this.targetMob = this.mob.getTarget();
         super.start();
     }
