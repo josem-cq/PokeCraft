@@ -33,6 +33,7 @@ PokeCraft/
 │   │   │               │   │   ├── ProtectTargetGoal.java
 │   │   │               │   │   ├── StayPutGoal.java
 │   │   │               │   │   └── TargetGuardGoal.java
+│   │   │               │   ├── AimRay.java
 │   │   │               │   ├── DirectAttackManager.java
 │   │   │               │   ├── LookIndicatorManager.java
 │   │   │               │   ├── MobOrder.java
@@ -79,6 +80,7 @@ PokeCraft/
 │   │   │               │   ├── wheel/
 │   │   │               │   │   ├── WheelClient.java
 │   │   │               │   │   └── WheelScreen.java
+│   │   │               │   ├── AimClient.java
 │   │   │               │   └── StaffArmPose.java
 │   │   │               ├── entity/
 │   │   │               │   └── PokeballProjectileEntity.java
@@ -116,6 +118,7 @@ PokeCraft/
 │   │   │               │   ├── EntityMixin.java
 │   │   │               │   └── ShootTongueMixin.java
 │   │   │               ├── network/
+│   │   │               │   ├── AimRayPayload.java
 │   │   │               │   ├── CancelDirectAttackPayload.java
 │   │   │               │   ├── DirectAttackRequestPayload.java
 │   │   │               │   ├── EntityConfigEditPayload.java

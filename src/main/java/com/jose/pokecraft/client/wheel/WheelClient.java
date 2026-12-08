@@ -1,6 +1,7 @@
 package com.jose.pokecraft.client.wheel;
 
 import com.jose.pokecraft.PokeCraftMod;
+import com.jose.pokecraft.client.AimClient;
 import com.jose.pokecraft.network.WheelOpenPayload;
 import com.jose.pokecraft.network.WheelOpenRequestPayload;
 import net.minecraft.client.Minecraft;
@@ -42,6 +43,7 @@ public final class WheelClient {
         event.setSwingHand(false);
         if (!holding) {
             holding = true;
+            AimClient.sendNow();
             PacketDistributor.sendToServer(WheelOpenRequestPayload.INSTANCE);
         }
     }

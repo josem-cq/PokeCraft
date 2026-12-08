@@ -1,6 +1,7 @@
 package com.jose.pokecraft.event;
  
 import com.jose.pokecraft.PokeCraftMod;
+import com.jose.pokecraft.client.AimClient;
 import com.jose.pokecraft.network.ApplyPotionRequestPayload;
 import com.jose.pokecraft.network.CancelDirectAttackPayload;
 import com.jose.pokecraft.network.DirectAttackRequestPayload;
@@ -30,6 +31,7 @@ public class ClientForgeEvents {
         if (player.isShiftKeyDown()) {
             PacketDistributor.sendToServer(CancelDirectAttackPayload.INSTANCE);
         } else {
+            AimClient.sendNow();
             PacketDistributor.sendToServer(DirectAttackRequestPayload.INSTANCE);
         }
     }
@@ -46,6 +48,7 @@ public class ClientForgeEvents {
  
         Player player = event.getEntity();
         if (player.isShiftKeyDown() || !player.getMainHandItem().is(PokeCraftMod.TRAINING_STAFF.get())) return;
+        AimClient.sendNow();
         PacketDistributor.sendToServer(DirectAttackRequestPayload.INSTANCE);
     }
 }

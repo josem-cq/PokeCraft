@@ -51,6 +51,7 @@ public final class LookIndicatorManager {
 
     public static void forget(UUID playerId) {
         LAST_LOOKED.remove(playerId);
+        AimRay.forget(playerId);
     }
 
     /**
@@ -66,10 +67,11 @@ public final class LookIndicatorManager {
         return null;
     }
 
-    /** La entidad viva más cercana en la línea de mirada (hasta {@link #LOOK_RANGE}), sin atravesar bloques. */
+    /** La entidad viva más cercana en la línea de mira (ver {@link AimRay}; hasta {@link #LOOK_RANGE}), sin atravesar bloques. */
     public static LivingEntity findLookedEntity(ServerPlayer player) {
-        Vec3 eye = player.getEyePosition();
-        Vec3 look = player.getViewVector(1.0F);
+        AimRay.Aim aim = AimRay.of(player);
+        Vec3 eye = aim.origin();
+        Vec3 look = aim.direction();
         Vec3 end = eye.add(look.scale(LOOK_RANGE));
 
         double limitSqr = LOOK_RANGE * LOOK_RANGE;
@@ -79,7 +81,7 @@ public final class LookIndicatorManager {
             limitSqr = blockHit.getLocation().distanceToSqr(eye);
         }
 
-        AABB search = player.getBoundingBox().expandTowards(look.scale(LOOK_RANGE)).inflate(1.0D);
+        AABB search = new AABB(eye, end).inflate(1.0D);
         LivingEntity nearest = null;
         double nearestSqr = limitSqr;
         for (LivingEntity candidate : player.level().getEntitiesOfClass(LivingEntity.class, search,

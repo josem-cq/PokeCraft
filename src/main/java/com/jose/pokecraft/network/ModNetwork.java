@@ -1,6 +1,7 @@
 package com.jose.pokecraft.network;
 
 import com.jose.pokecraft.PokeCraftMod;
+import com.jose.pokecraft.ai.AimRay;
 import com.jose.pokecraft.ai.DirectAttackManager;
 import com.jose.pokecraft.ai.PotionActivation;
 import com.jose.pokecraft.ai.WheelActions;
@@ -31,6 +32,9 @@ public class ModNetwork {
         registrar.playToServer(CancelDirectAttackPayload.TYPE, CancelDirectAttackPayload.STREAM_CODEC, ModNetwork::handleCancel);
         registrar.playToServer(DirectAttackRequestPayload.TYPE, DirectAttackRequestPayload.STREAM_CODEC, ModNetwork::handleDirectAttack);
         registrar.playToServer(ApplyPotionRequestPayload.TYPE, ApplyPotionRequestPayload.STREAM_CODEC, ModNetwork::handleApplyPotion);
+
+        // Rayo de apuntado real del cliente (cámaras de tercera persona desacopladas, p. ej. Shoulder Surfing).
+        registrar.playToServer(AimRayPayload.TYPE, AimRayPayload.STREAM_CODEC, ModNetwork::handleAimRay);
 
         // Rueda de órdenes del bastón: petición (mantener clic derecho), respuesta con la rueda y opción elegida.
         registrar.playToServer(WheelOpenRequestPayload.TYPE, WheelOpenRequestPayload.STREAM_CODEC, ModNetwork::handleWheelOpen);
@@ -92,6 +96,17 @@ public class ModNetwork {
                     && !player.isShiftKeyDown()
                     && player.getMainHandItem().is(PokeCraftMod.TRAINING_STAFF.get())) {
                 DirectAttackManager.startDirectAttackFromLook(player);
+            }
+        });
+    }
+
+    private static void handleAimRay(AimRayPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            // Solo tiene sentido con el bastón en alguna mano; AimRay valida y acota el rayo.
+            if (context.player() instanceof ServerPlayer player
+                    && (player.getMainHandItem().is(PokeCraftMod.TRAINING_STAFF.get())
+                    || player.getOffhandItem().is(PokeCraftMod.TRAINING_STAFF.get()))) {
+                AimRay.update(player, payload.ox(), payload.oy(), payload.oz(), payload.dx(), payload.dy(), payload.dz());
             }
         });
     }

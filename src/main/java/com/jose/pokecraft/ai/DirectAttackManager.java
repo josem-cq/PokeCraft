@@ -48,7 +48,7 @@ public final class DirectAttackManager {
     // ---------------------------------------------------------------------------------------------
 
     /**
-     * Ataque directo de largo alcance: traza un rayo desde los ojos del jugador hasta {@link #LOOK_RANGE} bloques y
+     * Ataque directo de largo alcance: traza el rayo de mira del jugador (ver {@link AimRay}) hasta {@link #LOOK_RANGE} bloques y
      * ataca a la primera entidad viva que encuentre. Los bloques sólidos tapan la visión. Los aliados capturados
      * se atraviesan (no estorban la mira) y los ArmorStand se ignoran.
      * Solo alcanza entidades cargadas en el servidor, así que en la práctica el límite es también la distancia
@@ -69,8 +69,9 @@ public final class DirectAttackManager {
 
     @Nullable
     private static LivingEntity findLookTarget(ServerPlayer player) {
-        Vec3 eye = player.getEyePosition();
-        Vec3 look = player.getViewVector(1.0F);
+        AimRay.Aim aim = AimRay.of(player);
+        Vec3 eye = aim.origin();
+        Vec3 look = aim.direction();
         Vec3 end = eye.add(look.scale(LOOK_RANGE));
 
         // Un bloque sólido antes de la entidad la tapa: el rayo se acorta hasta él.
@@ -81,7 +82,7 @@ public final class DirectAttackManager {
             limitSqr = blockHit.getLocation().distanceToSqr(eye);
         }
 
-        AABB search = player.getBoundingBox().expandTowards(look.scale(LOOK_RANGE)).inflate(2.0D);
+        AABB search = new AABB(eye, end).inflate(2.0D);
         UUID ownerId = player.getUUID();
 
         LivingEntity best = null;
