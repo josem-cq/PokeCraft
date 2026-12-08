@@ -60,6 +60,11 @@ public final class WheelClient {
     /** Respuesta del servidor (llamada desde una lambda de ModNetwork, solo en el cliente). */
     public static void onOpen(WheelOpenPayload payload) {
         Minecraft mc = Minecraft.getInstance();
+        // Actualización de una rueda ya abierta (tras W o S): solo cambia sus datos.
+        if (payload.refresh()) {
+            if (mc.screen instanceof WheelScreen wheel) wheel.update(payload);
+            return;
+        }
         // Un toque corto (soltado antes de que llegue la respuesta) no abre nada.
         if (!holding || mc.screen != null || mc.player == null) return;
         if (payload.kind() == WheelOpenPayload.KIND_NONE) return;

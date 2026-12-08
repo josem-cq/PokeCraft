@@ -1,6 +1,8 @@
 package com.jose.pokecraft.ai;
 
 import com.jose.pokecraft.PokeCraftMod;
+import com.jose.pokecraft.level.MobLevelData;
+import com.jose.pokecraft.level.MobLevelManager;
 import com.jose.pokecraft.network.WheelOpenPayload;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -10,6 +12,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
@@ -43,9 +46,6 @@ public final class WheelActions {
         LivingEntity looked = LookIndicatorManager.findLookedEntity(player);
         if (looked == null || looked instanceof ArmorStand) return;
 
-        int kind;
-        int order = 0;
-        boolean pvp = false;
         if (looked instanceof Mob mob && MobOrderManager.isFriendly(mob)
                 && player.getUUID().equals(MobOrderManager.getOwnerId(mob))) {
             if (MobOrderManager.isVengeance(mob)) {
@@ -53,16 +53,27 @@ public final class WheelActions {
                         "message.pokecraft.vengeance.untouchable", mob.getDisplayName()), true);
                 return;
             }
-            kind = WheelOpenPayload.KIND_OWN;
-            order = MobOrderManager.getOrder(mob).ordinal();
-            pvp = MobOrderManager.isPvp(mob);
+            PacketDistributor.sendToPlayer(player, ownPayload(mob, false));
+            return;
         } else if (MobOrderManager.isAlly(player.getUUID(), looked)) {
             // Mascota vanilla del jugador u otro aliado suyo: no es un objetivo ni tiene rueda propia.
             return;
-        } else {
-            kind = WheelOpenPayload.KIND_OTHER;
         }
-        PacketDistributor.sendToPlayer(player, new WheelOpenPayload(looked.getId(), kind, order, pvp));
+        PacketDistributor.sendToPlayer(player, new WheelOpenPayload(looked.getId(), WheelOpenPayload.KIND_OTHER, 0, false,
+                false, ItemStack.EMPTY, Component.empty(), 0, 0));
+    }
+
+    /** Datos de la rueda de un aliado propio: modo, PVP/PVE y estado de la poción (ítem, duración y cooldown). */
+    private static WheelOpenPayload ownPayload(Mob mob, boolean refresh) {
+        MobLevelData data = MobLevelManager.readLive(mob);
+        int duration = MobLevelManager.potionDuration(data);
+        boolean usable = duration > 0 && !data.potion.isEmpty();
+        return new WheelOpenPayload(mob.getId(), WheelOpenPayload.KIND_OWN, MobOrderManager.getOrder(mob).ordinal(),
+                MobOrderManager.isPvp(mob), refresh,
+                usable ? data.potion.copy() : ItemStack.EMPTY,
+                usable ? MobLevelManager.effectsText(data) : Component.empty(),
+                usable ? duration : 0,
+                usable ? MobLevelManager.potionCooldownLeft(mob) : 0);
     }
 
     /** El jugador soltó el clic derecho sobre una opción de la rueda. */
@@ -107,8 +118,12 @@ public final class WheelActions {
             MobStatusDisplay.showPvpToggled(player, mob, pvp);
             mob.level().playSound(null, mob.blockPosition(), SoundEvents.NOTE_BLOCK_PLING.value(),
                     SoundSource.PLAYERS, 0.8f, pvp ? 0.8f : 1.4f);
+            // La rueda sigue abierta (tecla S): se le manda el estado nuevo.
+            PacketDistributor.sendToPlayer(player, ownPayload(mob, true));
         } else if (action == ACTION_POTION) {
             PotionActivation.forMob(player, mob);
+            // La rueda sigue abierta (tecla W): se le manda el cooldown nuevo.
+            PacketDistributor.sendToPlayer(player, ownPayload(mob, true));
         } else if (action == ACTION_RETRIEVE) {
             MobRetrieval.retrieve(player, mob);
         }

@@ -79,6 +79,7 @@ PokeCraft/
 │   │   │               │   │   └── TrainingTableScreen.java
 │   │   │               │   ├── wheel/
 │   │   │               │   │   ├── WheelClient.java
+│   │   │               │   │   ├── WheelIcons.java
 │   │   │               │   │   └── WheelScreen.java
 │   │   │               │   ├── AimClient.java
 │   │   │               │   └── StaffArmPose.java
