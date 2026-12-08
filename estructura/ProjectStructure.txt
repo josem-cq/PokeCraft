@@ -79,6 +79,7 @@ PokeCraft/
 │   │   │               │   │   └── TrainingTableScreen.java
 │   │   │               │   ├── wheel/
 │   │   │               │   │   ├── WheelClient.java
+│   │   │               │   │   ├── WheelGhost.java
 │   │   │               │   │   ├── WheelIcons.java
 │   │   │               │   │   └── WheelScreen.java
 │   │   │               │   ├── AimClient.java
@@ -191,12 +192,10 @@ PokeCraft/
 │   │   │   │           ├── font/
 │   │   │   │           ├── gui/
 │   │   │   │           │   ├── wheel/
-│   │   │   │           │   │   ├── attack.png
 │   │   │   │           │   │   ├── cancel.png
 │   │   │   │           │   │   ├── direct_attack.png
 │   │   │   │           │   │   ├── follow.png
 │   │   │   │           │   │   ├── free.png
-│   │   │   │           │   │   ├── potion_empty.png
 │   │   │   │           │   │   ├── pvp_swap.png
 │   │   │   │           │   │   └── stay.png
 │   │   │   │           │   └── pokedex_button.png
