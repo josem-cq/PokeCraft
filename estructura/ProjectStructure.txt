@@ -23,6 +23,7 @@ PokeCraft/
 │   │   │           └── pokecraft/
 │   │   │               ├── ai/
 │   │   │               │   ├── goal/
+│   │   │               │   │   ├── AltitudeLeashGoal.java
 │   │   │               │   │   ├── AttackTargetGoal.java
 │   │   │               │   │   ├── DirectApproachGoal.java
 │   │   │               │   │   ├── DirectTargetGoal.java
@@ -84,6 +85,7 @@ PokeCraft/
 │   │   │               │   ├── EntityConfigEvents.java
 │   │   │               │   ├── MobLevelEvents.java
 │   │   │               │   ├── ModEventHandlers.java
+│   │   │               │   ├── MountGuardEvents.java
 │   │   │               │   ├── PokedexEventHandlers.java
 │   │   │               │   └── WildReleaseEvents.java
 │   │   │               ├── item/
@@ -104,6 +106,7 @@ PokeCraft/
 │   │   │               ├── menu/
 │   │   │               │   └── TrainingTableMenu.java
 │   │   │               ├── mixin/
+│   │   │               │   ├── AnimalPanicMixin.java
 │   │   │               │   ├── BreezeMixin.java
 │   │   │               │   ├── EntityMixin.java
 │   │   │               │   └── ShootTongueMixin.java

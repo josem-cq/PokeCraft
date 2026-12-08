@@ -455,6 +455,11 @@ public final class MobOrderManager {
             return;
         }
 
+        // 4a-bis. Los voladores no deben subir sin límite ni alejarse en vertical (hipogrifo): correa de altura.
+        if (order != MobOrder.FREE) {
+            mob.goalSelector.addGoal(0, new com.jose.pokecraft.ai.goal.AltitudeLeashGoal(mob, order));
+        }
+
         // 4b. Metas del modo.
         switch (order) {
             case STAY -> mob.goalSelector.addGoal(0, new StayPutGoal(mob));

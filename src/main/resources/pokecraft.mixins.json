@@ -6,7 +6,8 @@
   "mixins": [
     "EntityMixin",
     "ShootTongueMixin",
-    "BreezeMixin"
+    "BreezeMixin",
+    "AnimalPanicMixin"
   ],
   "injectors": {
     "defaultRequire": 1
