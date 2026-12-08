@@ -1,6 +1,7 @@
 package com.jose.pokecraft.ai;
 
 import com.jose.pokecraft.PokeCraftMod;
+import com.jose.pokecraft.item.CapturedBall;
 import com.jose.pokecraft.level.MobLevelData;
 import com.jose.pokecraft.level.MobLevelManager;
 import com.jose.pokecraft.network.WheelOpenPayload;
@@ -60,7 +61,7 @@ public final class WheelActions {
             return;
         }
         PacketDistributor.sendToPlayer(player, new WheelOpenPayload(looked.getId(), WheelOpenPayload.KIND_OTHER, 0, false,
-                false, ItemStack.EMPTY, Component.empty(), 0, 0));
+                false, ItemStack.EMPTY, ItemStack.EMPTY, Component.empty(), 0, 0));
     }
 
     /** Datos de la rueda de un aliado propio: modo, PVP/PVE y estado de la poción (ítem, duración y cooldown). */
@@ -71,6 +72,7 @@ public final class WheelActions {
         return new WheelOpenPayload(mob.getId(), WheelOpenPayload.KIND_OWN, MobOrderManager.getOrder(mob).ordinal(),
                 MobOrderManager.isPvp(mob), refresh,
                 usable ? data.potion.copy() : ItemStack.EMPTY,
+                new ItemStack(CapturedBall.resolve(mob.getPersistentData())),
                 usable ? MobLevelManager.effectsText(data) : Component.empty(),
                 usable ? duration : 0,
                 usable ? MobLevelManager.potionCooldownLeft(mob) : 0);

@@ -11,17 +11,23 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ProjectileWeaponItem;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * Rueda de órdenes. Se abre mientras se mantiene el clic derecho con el bastón y la opción resaltada se elige al
@@ -42,7 +48,8 @@ public class WheelScreen extends Screen {
     private static final int TEXT_RED = 0xFFFF5555;
     private static final int TEXT_GRAY = 0xFF9A9A9A;
 
-    private record Slot(int action, int icon, Component label, boolean current) {}
+    /** Un hueco: icono como ítem (si {@code item} da uno) o como textura, y su nombre. */
+    private record Slot(int action, ResourceLocation texture, Supplier<ItemStack> item, Component label, boolean current) {}
 
     private final int entityId;
     private final boolean own;
@@ -54,6 +61,7 @@ public class WheelScreen extends Screen {
     // Estado que puede refrescar el servidor mientras la rueda está abierta (teclas W y S).
     private boolean pvp;
     private ItemStack potion;
+    private ItemStack ball;
     private int potionDuration;
     private int cooldownLeft;
 
@@ -61,10 +69,12 @@ public class WheelScreen extends Screen {
     private int slotW;
     private int slotH;
     private int textH;
-    private int rx;
-    private int ry;
+    private int ringRadius;
     private int cx;
     private int cy;
+    /** Centro de cada hueco respecto al centro de la rueda (0 = arriba, sentido horario). */
+    private final int[] offsetX = new int[SLOTS];
+    private final int[] offsetY = new int[SLOTS];
 
     public WheelScreen(WheelOpenPayload data) {
         super(Component.empty());
@@ -75,31 +85,55 @@ public class WheelScreen extends Screen {
         // Página 1. Posiciones fijas desde arriba y en sentido horario; null = hueco sin función.
         Slot[] first = new Slot[SLOTS];
         if (own) {
-            first[0] = orderSlot(MobOrder.FOLLOW, WheelIcons.FOLLOW, "follow", data.order());
-            first[1] = orderSlot(MobOrder.STAY, WheelIcons.STAY, "stay", data.order());
-            first[2] = orderSlot(MobOrder.PROTECT, WheelIcons.PROTECT, "protect", data.order());
-            first[3] = orderSlot(MobOrder.ATTACK, WheelIcons.ATTACK, "attack", data.order());
-            first[4] = orderSlot(MobOrder.FREE, WheelIcons.FREE, "free", data.order());
-            first[5] = new Slot(WheelActions.ACTION_RETRIEVE, WheelIcons.RETRIEVE,
+            ItemStack shield = new ItemStack(Items.SHIELD);
+            first[0] = orderSlot(MobOrder.FOLLOW, WheelIcons.FOLLOW, null, "follow", data.order());
+            first[1] = orderSlot(MobOrder.STAY, WheelIcons.STAY, null, "stay", data.order());
+            first[2] = orderSlot(MobOrder.PROTECT, null, () -> shield, "protect", data.order());
+            first[3] = orderSlot(MobOrder.ATTACK, WheelIcons.ATTACK, this::weaponOfTarget, "attack", data.order());
+            first[4] = orderSlot(MobOrder.FREE, WheelIcons.FREE, null, "free", data.order());
+            first[5] = new Slot(WheelActions.ACTION_RETRIEVE, null, () -> ball,
                     Component.translatable("gui.pokecraft.wheel.retrieve"), false);
         } else {
-            first[0] = new Slot(WheelActions.ACTION_DIRECT_ATTACK, WheelIcons.DIRECT,
+            first[0] = new Slot(WheelActions.ACTION_DIRECT_ATTACK, WheelIcons.DIRECT_ATTACK, null,
                     Component.translatable("gui.pokecraft.wheel.direct_attack"), false);
-            first[1] = new Slot(WheelActions.ACTION_CANCEL, WheelIcons.CANCEL,
+            first[1] = new Slot(WheelActions.ACTION_CANCEL, WheelIcons.CANCEL, null,
                     Component.translatable("gui.pokecraft.wheel.cancel"), false);
         }
         pages.add(first);
     }
 
-    private static Slot orderSlot(MobOrder order, int icon, String key, int currentOrdinal) {
-        return new Slot(order.ordinal(), icon, Component.translatable("gui.pokecraft.wheel.order." + key),
+    private static Slot orderSlot(MobOrder order, ResourceLocation texture, Supplier<ItemStack> item, String key,
+                                  int currentOrdinal) {
+        return new Slot(order.ordinal(), texture, item, Component.translatable("gui.pokecraft.wheel.order." + key),
                 order.ordinal() == currentOrdinal);
+    }
+
+    /** Arma que el mob lleva en la mano principal (vacío si no lleva ninguna): icono de "Atacar". */
+    private ItemStack weaponOfTarget() {
+        Minecraft mc = Minecraft.getInstance();
+        Entity target = mc.level == null ? null : mc.level.getEntity(entityId);
+        if (target instanceof LivingEntity living && isWeapon(living.getMainHandItem())) {
+            return living.getMainHandItem();
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /** Arma = arco/ballesta o cualquier ítem que sume daño de ataque (espadas, hachas, herramientas, tridente...). */
+    private static boolean isWeapon(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        if (stack.getItem() instanceof ProjectileWeaponItem) return true;
+        ItemAttributeModifiers modifiers = stack.getAttributeModifiers();
+        for (ItemAttributeModifiers.Entry entry : modifiers.modifiers()) {
+            if (entry.attribute().equals(Attributes.ATTACK_DAMAGE) && entry.modifier().amount() > 0.0D) return true;
+        }
+        return false;
     }
 
     /** Aplica los datos variables (PVP/PVE y poción); también al refrescar la rueda ya abierta. */
     public void update(WheelOpenPayload data) {
         this.pvp = data.pvp();
         this.potion = data.potion();
+        this.ball = data.ball();
         this.potionDuration = data.potionDuration();
         this.cooldownLeft = data.cooldownLeft();
     }
@@ -111,15 +145,35 @@ public class WheelScreen extends Screen {
 
     @Override
     protected void init() {
-        // El tamaño se limita para que los huecos de la esquina inferior izquierda no choquen con la rueda.
-        double h = Math.min((height / 2.0D - 36.0D) / 2.5D, width * 0.2D / PHI);
-        slotH = (int) Math.max(30, Math.min(56, h));
-        slotW = (int) Math.round(slotH * PHI);
+        // Los centros de los 8 huecos están en una circunferencia de radio R. Arriba, abajo y a los lados van a
+        // 0/90/180/270 grados y las diagonales a un ángulo tal que la separación es la MISMA (GAP) entre un hueco
+        // de arriba y su diagonal (en horizontal) que entre la diagonal y el hueco lateral (en vertical):
+        //   R·sen(a) = W + GAP,   R·cos(a) = H + GAP   ->   R = hipotenusa(W + GAP, H + GAP)
+        // El tamaño se reduce hasta que la rueda cabe en alto y no choca con los huecos de la esquina inferior izquierda.
+        int h = 28;
+        for (int candidate = 60; candidate >= 28; candidate--) {
+            int w = (int) Math.round(candidate * PHI);
+            double r = Math.hypot(w + GAP, candidate + GAP);
+            if (2.0D * r + candidate <= height - 40 && 3.5D * w + GAP + 14 <= width / 2.0D) {
+                h = candidate;
+                break;
+            }
+        }
+        slotH = h;
+        slotW = (int) Math.round(h * PHI);
         textH = font.lineHeight + 4;
-        rx = (int) Math.round((slotW + GAP) / INV_SQRT2);
-        ry = (int) Math.round((slotH + GAP) / INV_SQRT2);
+        double r = Math.hypot(slotW + GAP, slotH + GAP);
+        ringRadius = (int) Math.round(r);
+        int dx = slotW + GAP;
+        int dy = slotH + GAP;
+        int[][] offsets = {{0, -ringRadius}, {dx, -dy}, {ringRadius, 0}, {dx, dy},
+                {0, ringRadius}, {-dx, dy}, {-ringRadius, 0}, {-dx, -dy}};
+        for (int i = 0; i < SLOTS; i++) {
+            offsetX[i] = offsets[i][0];
+            offsetY[i] = offsets[i][1];
+        }
         cx = width / 2;
-        cy = height / 2 + 10;
+        cy = (30 + height - 8) / 2;
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -130,16 +184,23 @@ public class WheelScreen extends Screen {
         return pages.get(page);
     }
 
-    /** Hueco hacia el que apunta el cursor (0 = arriba, en sentido horario) o -1 en la zona central o en un hueco vacío. */
+    /** Hueco más cercano al cursor (0 = arriba, sentido horario) o -1 en la zona central o en un hueco vacío. */
     private int hoveredIndex(double mouseX, double mouseY) {
-        double dx = (mouseX - cx) / rx;
-        double dy = (mouseY - cy) / ry;
-        if (dx * dx + dy * dy < 0.3D * 0.3D) return -1;
-        double step = 2.0D * Math.PI / SLOTS;
-        double angle = Math.atan2(dx, -dy);
-        if (angle < 0) angle += 2.0D * Math.PI;
-        int index = (int) Math.round(angle / step) % SLOTS;
-        return slots()[index] == null ? -1 : index;
+        double fromCenterX = mouseX - cx;
+        double fromCenterY = mouseY - cy;
+        if (fromCenterX * fromCenterX + fromCenterY * fromCenterY < 0.3D * ringRadius * 0.3D * ringRadius) return -1;
+        int best = -1;
+        double bestDistance = Double.MAX_VALUE;
+        for (int i = 0; i < SLOTS; i++) {
+            double ox = fromCenterX - offsetX[i];
+            double oy = fromCenterY - offsetY[i];
+            double distance = ox * ox + oy * oy;
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = i;
+            }
+        }
+        return best >= 0 && slots()[best] != null ? best : -1;
     }
 
     private double guiMouseX() {
@@ -229,18 +290,20 @@ public class WheelScreen extends Screen {
         int hovered = hoveredIndex(mouseX, mouseY);
         Slot[] slots = slots();
         for (int i = 0; i < SLOTS; i++) {
-            double angle = i * 2.0D * Math.PI / SLOTS;
-            int x = cx + (int) Math.round(rx * Math.sin(angle)) - slotW / 2;
-            int y = cy - (int) Math.round(ry * Math.cos(angle)) - slotH / 2;
+            int x = cx + offsetX[i] - slotW / 2;
+            int y = cy + offsetY[i] - slotH / 2;
             Slot slot = slots[i];
             if (slot == null) {
-                drawSlot(g, x, y, -1, ItemStack.EMPTY, Component.empty(), TEXT_COLOR, 0x30FFFFFF, 0x18FFFFFF, 0.0F);
-            } else if (i == hovered) {
-                drawSlot(g, x, y, slot.icon(), ItemStack.EMPTY, slot.label(), 0xFFFFFFFF, 0xFFFFFF55, 0x70FFFFFF, 0.0F);
+                drawSlot(g, x, y, null, ItemStack.EMPTY, Component.empty(), TEXT_COLOR, 0x30FFFFFF, 0x18FFFFFF, 0.0F);
+                continue;
+            }
+            ItemStack stack = slot.item() == null ? ItemStack.EMPTY : slot.item().get();
+            if (i == hovered) {
+                drawSlot(g, x, y, slot.texture(), stack, slot.label(), 0xFFFFFFFF, 0xFFFFFF55, 0x70FFFFFF, 0.0F);
             } else if (slot.current()) {
-                drawSlot(g, x, y, slot.icon(), ItemStack.EMPTY, slot.label(), 0xFF9FFF9F, 0xFF55FF55, 0x4C7FD97F, 0.0F);
+                drawSlot(g, x, y, slot.texture(), stack, slot.label(), 0xFF9FFF9F, 0xFF55FF55, 0x4C7FD97F, 0.0F);
             } else {
-                drawSlot(g, x, y, slot.icon(), ItemStack.EMPTY, slot.label(), TEXT_COLOR, 0x60FFFFFF, 0x38FFFFFF, 0.0F);
+                drawSlot(g, x, y, slot.texture(), stack, slot.label(), TEXT_COLOR, 0x60FFFFFF, 0x38FFFFFF, 0.0F);
             }
         }
 
@@ -248,14 +311,15 @@ public class WheelScreen extends Screen {
         renderPageIndicator(g);
         if (own) renderOwnSlots(g);
 
-        g.drawCenteredString(font, Component.translatable("gui.pokecraft.wheel.hint"), width / 2, 23, TEXT_GRAY);
+        g.drawCenteredString(font, Component.translatable("gui.pokecraft.wheel.hint"), width / 2, height - 11, TEXT_GRAY);
     }
 
     /**
      * Un hueco: rectángulo áureo con la sección del icono arriba (fondo claro sobre el desenfoque) y la franja del
-     * nombre debajo (casi negra). {@code icon} -1 = sin icono; {@code dim} oscurece la sección del icono.
+     * nombre debajo (casi negra). Si hay ítem se dibuja el ítem; si no, la textura (o nada si es null).
+     * {@code dim} oscurece la sección del icono.
      */
-    private void drawSlot(GuiGraphics g, int x, int y, int icon, ItemStack stack, Component label, int labelColor,
+    private void drawSlot(GuiGraphics g, int x, int y, ResourceLocation texture, ItemStack stack, Component label, int labelColor,
                           int outline, int iconBg, float dim) {
         int iconH = slotH - textH;
         // Sección del icono (clara) y franja del texto (oscura).
@@ -271,8 +335,8 @@ public class WheelScreen extends Screen {
             g.pose().scale(pixel, pixel, 1.0F);
             g.renderItem(stack, 0, 0);
             g.pose().popPose();
-        } else if (icon >= 0) {
-            WheelIcons.draw(g, icon, icx, icy, pixel, dim);
+        } else if (texture != null) {
+            WheelIcons.draw(g, texture, icx, icy, pixel * 16, dim);
         }
         if (dim > 0.0F) {
             g.fill(x, y, x + slotW, y + iconH, ((int) (dim * 200.0F) << 24));
@@ -306,14 +370,14 @@ public class WheelScreen extends Screen {
         // Poción.
         boolean hasPotion = potionDuration > 0 && !potion.isEmpty();
         if (!hasPotion) {
-            drawSlot(g, potionX, y, WheelIcons.POTION, ItemStack.EMPTY,
+            drawSlot(g, potionX, y, WheelIcons.POTION_EMPTY, ItemStack.EMPTY,
                     Component.translatable("gui.pokecraft.wheel.potion_none"), TEXT_GRAY, 0x40FFFFFF, 0x20FFFFFF, 0.65F);
         } else if (cooldownLeft > 0) {
-            drawSlot(g, potionX, y, -1, potion,
+            drawSlot(g, potionX, y, null, potion,
                     Component.translatable("gui.pokecraft.wheel.potion_cooldown", MobLevelManager.formatTicks(cooldownLeft)),
                     TEXT_RED, 0x80FF5555, 0x38FFFFFF, 0.6F);
         } else {
-            drawSlot(g, potionX, y, -1, potion,
+            drawSlot(g, potionX, y, null, potion,
                     Component.translatable("gui.pokecraft.wheel.potion_ready", potion.getHoverName(),
                             MobLevelManager.formatTicks(potionDuration)),
                     TEXT_COLOR, 0x60FFFFFF, 0x38FFFFFF, 0.0F);
@@ -321,7 +385,7 @@ public class WheelScreen extends Screen {
         keyHint(g, mc.options.keyUp.getTranslatedKeyMessage(), potionX + slotW / 2, y + slotH + 3);
 
         // PVP / PVE.
-        drawSlot(g, pvpX, y, WheelIcons.SWAP, ItemStack.EMPTY, MobStatusDisplay.pvpLabel(pvp), TEXT_COLOR,
+        drawSlot(g, pvpX, y, WheelIcons.PVP_SWAP, ItemStack.EMPTY, MobStatusDisplay.pvpLabel(pvp), TEXT_COLOR,
                 0x60FFFFFF, 0x38FFFFFF, 0.0F);
         keyHint(g, mc.options.keyDown.getTranslatedKeyMessage(), pvpX + slotW / 2, y + slotH + 3);
     }
@@ -345,29 +409,33 @@ public class WheelScreen extends Screen {
         Entity target = mc.level == null ? null : mc.level.getEntity(entityId);
         if (target == null) return;
 
-        String none = Component.translatable("gui.pokecraft.wheel.stat.none").getString();
-        String health = none;
-        String armor = none;
-        String attack = none;
+        // Mismo formato que el tooltip de la bola y el tarro: etiqueta gris, valor blanco y el símbolo detrás.
+        Component none = Component.translatable("gui.pokecraft.wheel.stat.none").withStyle(ChatFormatting.WHITE);
+        Component health = none;
+        Component armor = none;
+        Component attack = none;
         if (target instanceof LivingEntity living) {
-            health = Component.translatable("gui.pokecraft.wheel.stat.health_values",
-                    number(living.getHealth()), number(living.getMaxHealth())).getString();
-            if (living.getAttribute(Attributes.ARMOR) != null) armor = number(living.getArmorValue());
-            if (living.getAttribute(Attributes.ATTACK_DAMAGE) != null) attack = number(living.getAttributeValue(Attributes.ATTACK_DAMAGE));
+            health = Component.literal((int) Math.ceil(living.getHealth()) + " / " + (int) Math.ceil(living.getMaxHealth()))
+                    .withStyle(ChatFormatting.WHITE).append(Component.literal(" ❤").withStyle(ChatFormatting.RED));
+            armor = Component.literal(number(living.getArmorValue()) + " 🛡").withStyle(ChatFormatting.WHITE);
+            if (living.getAttribute(Attributes.ATTACK_DAMAGE) != null) {
+                attack = Component.literal(number(living.getAttributeValue(Attributes.ATTACK_DAMAGE)) + " ⚔")
+                        .withStyle(ChatFormatting.WHITE);
+            }
         }
         List<Component> lines = List.of(
                 target.getDisplayName(),
                 Component.literal(BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).toString()),
-                Component.translatable("gui.pokecraft.wheel.stat.health", health),
-                Component.translatable("gui.pokecraft.wheel.stat.armor", armor),
-                Component.translatable("gui.pokecraft.wheel.stat.attack", attack));
+                Component.translatable("tooltip.pokecraft.health", health).withStyle(ChatFormatting.GRAY),
+                Component.translatable("tooltip.pokecraft.armor", armor).withStyle(ChatFormatting.GRAY),
+                Component.translatable("tooltip.pokecraft.damage", attack).withStyle(ChatFormatting.GRAY));
 
         int w = 0;
         for (Component line : lines) w = Math.max(w, font.width(line));
         int lineH = font.lineHeight + 2;
         g.fill(6, 6, 6 + w + 10, 6 + lines.size() * lineH + 8, 0xB0080808);
         for (int i = 0; i < lines.size(); i++) {
-            int color = i == 0 ? 0xFFFFFFFF : i == 1 ? TEXT_GRAY : TEXT_COLOR;
+            int color = i == 0 ? 0xFFFFFFFF : i == 1 ? TEXT_GRAY : 0xFFFFFFFF;
             g.drawString(font, lines.get(i), 11, 10 + i * lineH, color, false);
         }
     }

@@ -1,247 +1,36 @@
 package com.jose.pokecraft.client.wheel;
 
+import com.jose.pokecraft.PokeCraftMod;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.ResourceLocation;
 
 /**
- * Iconos de la rueda de órdenes: píxel art de 16x16 dibujado con rectángulos (sin texturas), como el embudo de la
- * PokéDex. Cada fila es una cadena de 16 caracteres: '.' = transparente, el resto indexa {@link #colorOf}.
+ * Texturas (16x16) de los iconos de la rueda que no son un ítem. Los huecos con ítem (escudo, arma del mob, bola,
+ * poción) dibujan el ítem y solo usan estas texturas como respaldo.
  */
 public final class WheelIcons {
-    public static final int FOLLOW = 0;
-    public static final int STAY = 1;
-    public static final int PROTECT = 2;
-    public static final int ATTACK = 3;
-    public static final int FREE = 4;
-    public static final int RETRIEVE = 5;
-    public static final int DIRECT = 6;
-    public static final int CANCEL = 7;
-    public static final int POTION = 8;
-    public static final int SWAP = 9;
-
-    private static final int SIZE = 16;
-
-    private static final String[][] BITMAPS = {
-        { // FOLLOW
-            "................",
-            "................",
-            "................",
-            "................",
-            ".........G......",
-            ".........GG.....",
-            ".GGGG....GGGG...",
-            ".GGGGGGGGGGGGG..",
-            ".GGGGGGGGGGGGG..",
-            ".GGGG....GGGG...",
-            ".........GG.....",
-            ".........G......",
-            "................",
-            "................",
-            "................",
-            "................",
-        },
-        { // STAY
-            "................",
-            "................",
-            "................",
-            "...YYYY..YYYY...",
-            "...YYYY..YYYY...",
-            "...YYYY..YYYY...",
-            "...YYYY..YYYY...",
-            "...YYYY..YYYY...",
-            "...YYYY..YYYY...",
-            "...YYYY..YYYY...",
-            "...YYYY..YYYY...",
-            "...YYYY..YYYY...",
-            "...YYYY..YYYY...",
-            "................",
-            "................",
-            "................",
-        },
-        { // PROTECT
-            "................",
-            "................",
-            "..WWWWWWWWWWW...",
-            "..WWBBBBBBBBW...",
-            "..WWBBBBBBBBW...",
-            "..WWBBBWWBBBW...",
-            "..WWBWWWWWWBW...",
-            "..WWBWWWWWWBW...",
-            "...WWBBWWBBWW...",
-            "....WWBWWBWW....",
-            ".....WBBBBW.....",
-            ".....WWBBWW.....",
-            "......WWWW......",
-            ".......WW.......",
-            "................",
-            "................",
-        },
-        { // ATTACK
-            "................",
-            ".............W..",
-            "............WWW.",
-            "...........WWW..",
-            "..........WWW...",
-            ".........WWW....",
-            "........WWW.....",
-            ".......WWW......",
-            "....OOWWW.......",
-            "...O.OOW........",
-            "....O.OO........",
-            ".....DDOO.......",
-            "....DDO.OO......",
-            "...DD..O........",
-            "..DD............",
-            "................",
-        },
-        { // FREE
-            "................",
-            "................",
-            "........G.......",
-            ".......GG.......",
-            "......G.GG......",
-            ".....G..G.G.....",
-            "....G...G..G....",
-            ".......WW.......",
-            "..GGGGGWW.GGGGG.",
-            "....G......G....",
-            ".....G..G.G.....",
-            "......G.GG......",
-            "........G.......",
-            "........G.......",
-            "........G.......",
-            "................",
-        },
-        { // RETRIEVE
-            "................",
-            "................",
-            ".....RRRRRR.....",
-            "...RRRRRRRRRR...",
-            "...RRRRRRRRRR...",
-            "..RRRRRRRRRRRR..",
-            "..RRRRKKKKRRRR..",
-            ".KKKKKKWWKKKKKK.",
-            ".KKKKKKWWKKKKKK.",
-            "..WWWWKKKKWWWW..",
-            "..WWWWWWWWWWWW..",
-            "...WWWWWWWWWW...",
-            "...WWWWWWWWWW...",
-            ".....WWWWWW.....",
-            "................",
-            "................",
-        },
-        { // DIRECT
-            "................",
-            "........R.......",
-            "......RRRR......",
-            "....RRR.RRRR....",
-            "...RR...R..RR...",
-            "...R....R...R...",
-            "..RR........RR..",
-            "..R....RR....R..",
-            ".RRRRR.RR..RRRRR",
-            "..RR........RR..",
-            "...R........R...",
-            "...RR...R..RR...",
-            "....RRR.RRRR....",
-            "......RRRR......",
-            "........R.......",
-            "........R.......",
-        },
-        { // CANCEL
-            "................",
-            "......RRRR......",
-            "....RRR..RRR....",
-            "...RR......RR...",
-            "..RR........RR..",
-            "..R..R....R..R..",
-            ".RR...R..R...RR.",
-            ".R.....RR.....R.",
-            ".R.....RR.....R.",
-            ".RR...R..R...RR.",
-            "..R..R....R..R..",
-            "..RR........RR..",
-            "...RR......RR...",
-            "....RRR..RRR....",
-            "......RRRR......",
-            "................",
-        },
-        { // POTION
-            "................",
-            ".....YYYYYY.....",
-            "......WWWW......",
-            "......WWWW......",
-            "......WWWW......",
-            ".....WWWWWW.....",
-            ".....WKKKKW.....",
-            ".....WKKKKW.....",
-            "....WWKKKKWW....",
-            "....WPPPPPPW....",
-            "...WWPPPPPPWW...",
-            "...WPPPPPPPPW...",
-            "...WPPPPPPPPW...",
-            "..WWWWWWWWWWWW..",
-            "................",
-            "................",
-        },
-        { // SWAP
-            "................",
-            "................",
-            "................",
-            "..........B.....",
-            "...........B....",
-            "..BBBBBBBBBBB...",
-            "...........B....",
-            "..........B.....",
-            "................",
-            ".....O..........",
-            "....O...........",
-            "...OOOOOOOOOOO..",
-            "....O...........",
-            ".....O..........",
-            "................",
-            "................",
-        },
-    };
+    public static final ResourceLocation FOLLOW = texture("follow");
+    public static final ResourceLocation STAY = texture("stay");
+    public static final ResourceLocation FREE = texture("free");
+    /** Respaldo de "Atacar" cuando el mob no lleva ningún arma en la mano principal. */
+    public static final ResourceLocation ATTACK = texture("attack");
+    public static final ResourceLocation DIRECT_ATTACK = texture("direct_attack");
+    public static final ResourceLocation CANCEL = texture("cancel");
+    public static final ResourceLocation PVP_SWAP = texture("pvp_swap");
+    /** Frasco vacío: el slot de poción sin poción. */
+    public static final ResourceLocation POTION_EMPTY = texture("potion_empty");
 
     private WheelIcons() {}
 
-    private static int colorOf(char c) {
-        return switch (c) {
-            case 'W' -> 0xFFFFFFFF;
-            case 'G' -> 0xFF6FE06F;
-            case 'R' -> 0xFFFF5555;
-            case 'Y' -> 0xFFFFD84A;
-            case 'B' -> 0xFF6FB4FF;
-            case 'O' -> 0xFFFF9F43;
-            case 'S' -> 0xFFB0B0B0;
-            case 'D' -> 0xFF707070;
-            case 'P' -> 0xFFC77DFF;
-            default -> 0xFF3C3C3C; // 'K'
-        };
+    private static ResourceLocation texture(String name) {
+        return ResourceLocation.fromNamespaceAndPath(PokeCraftMod.MOD_ID, "textures/gui/wheel/" + name + ".png");
     }
 
-    /**
-     * Dibuja el icono centrado en (cx, cy) con un tamaño de {@code pixel} píxeles de pantalla por píxel del icono.
-     * {@code dim} (0..1) lo oscurece mezclándolo con negro.
-     */
-    public static void draw(GuiGraphics g, int icon, int cx, int cy, int pixel, float dim) {
-        String[] rows = BITMAPS[icon];
-        int x0 = cx - SIZE * pixel / 2;
-        int y0 = cy - SIZE * pixel / 2;
-        for (int y = 0; y < SIZE; y++) {
-            String row = rows[y];
-            for (int x = 0; x < SIZE; x++) {
-                char c = row.charAt(x);
-                if (c == '.') continue;
-                int argb = colorOf(c);
-                if (dim > 0.0F) {
-                    int r = (int) ((argb >> 16 & 0xFF) * (1.0F - dim));
-                    int gr = (int) ((argb >> 8 & 0xFF) * (1.0F - dim));
-                    int b = (int) ((argb & 0xFF) * (1.0F - dim));
-                    argb = 0xFF000000 | r << 16 | gr << 8 | b;
-                }
-                g.fill(x0 + x * pixel, y0 + y * pixel, x0 + (x + 1) * pixel, y0 + (y + 1) * pixel, argb);
-            }
-        }
+    /** Dibuja la textura centrada en (cx, cy) a {@code size} x {@code size} píxeles; {@code dim} (0..1) la oscurece. */
+    public static void draw(GuiGraphics g, ResourceLocation texture, int cx, int cy, int size, float dim) {
+        float shade = 1.0F - dim;
+        g.setColor(shade, shade, shade, 1.0F);
+        g.blit(texture, cx - size / 2, cy - size / 2, size, size, 0.0F, 0.0F, 16, 16, 16, 16);
+        g.setColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 }

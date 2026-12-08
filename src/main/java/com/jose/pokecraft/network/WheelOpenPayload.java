@@ -19,12 +19,13 @@ import net.minecraft.world.item.ItemStack;
  * @param pvp            estado PVP (true) / PVE (false) (solo rueda de aliado propio)
  * @param refresh        true = actualiza la rueda ya abierta (tras W / S) en lugar de abrir una nueva
  * @param potion         ítem del slot de poción (vacío si no hay una utilizable)
+ * @param ball           bola de origen del mob (icono del hueco "Guardar")
  * @param potionEffects  efectos de la poción, ya traducidos
  * @param potionDuration duración de la poción en ticks (0 = sin poción utilizable)
  * @param cooldownLeft   ticks que le quedan al cooldown de la poción (0 = lista)
  */
 public record WheelOpenPayload(int entityId, int kind, int order, boolean pvp, boolean refresh,
-                               ItemStack potion, Component potionEffects, int potionDuration, int cooldownLeft)
+                               ItemStack potion, ItemStack ball, Component potionEffects, int potionDuration, int cooldownLeft)
         implements CustomPacketPayload {
     public static final int KIND_NONE = 0;
     public static final int KIND_OWN = 1;
@@ -42,6 +43,7 @@ public record WheelOpenPayload(int entityId, int kind, int order, boolean pvp, b
                 ByteBufCodecs.BOOL.encode(buf, p.pvp);
                 ByteBufCodecs.BOOL.encode(buf, p.refresh);
                 ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, p.potion);
+                ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, p.ball);
                 ComponentSerialization.STREAM_CODEC.encode(buf, p.potionEffects);
                 ByteBufCodecs.VAR_INT.encode(buf, p.potionDuration);
                 ByteBufCodecs.VAR_INT.encode(buf, p.cooldownLeft);
@@ -52,6 +54,7 @@ public record WheelOpenPayload(int entityId, int kind, int order, boolean pvp, b
                     ByteBufCodecs.VAR_INT.decode(buf),
                     ByteBufCodecs.BOOL.decode(buf),
                     ByteBufCodecs.BOOL.decode(buf),
+                    ItemStack.OPTIONAL_STREAM_CODEC.decode(buf),
                     ItemStack.OPTIONAL_STREAM_CODEC.decode(buf),
                     ComponentSerialization.STREAM_CODEC.decode(buf),
                     ByteBufCodecs.VAR_INT.decode(buf),

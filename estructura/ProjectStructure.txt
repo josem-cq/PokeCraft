@@ -190,6 +190,15 @@ PokeCraft/
 │   │   │   │           │   └── training_table_top.png
 │   │   │   │           ├── font/
 │   │   │   │           ├── gui/
+│   │   │   │           │   ├── wheel/
+│   │   │   │           │   │   ├── attack.png
+│   │   │   │           │   │   ├── cancel.png
+│   │   │   │           │   │   ├── direct_attack.png
+│   │   │   │           │   │   ├── follow.png
+│   │   │   │           │   │   ├── free.png
+│   │   │   │           │   │   ├── potion_empty.png
+│   │   │   │           │   │   ├── pvp_swap.png
+│   │   │   │           │   │   └── stay.png
 │   │   │   │           │   └── pokedex_button.png
 │   │   │   │           └── item/
 │   │   │   │               ├── greatball.png
