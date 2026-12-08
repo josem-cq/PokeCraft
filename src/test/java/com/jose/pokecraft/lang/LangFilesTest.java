@@ -13,7 +13,11 @@ import java.util.Set;
 import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
 
-/** es_es.json y en_us.json deben tener exactamente las mismas claves y ningún texto vacío. */
+/**
+ * Durante la fase de pruebas solo se mantiene es_es.json: debe contener TODAS las claves de en_us.json (no puede
+ * quedar una clave huérfana en inglés) y ningún texto de ninguno de los dos archivos puede estar vacío. en_us.json
+ * puede ir por detrás de es_es.json; cuando se retome, vuelve a exigir las mismas claves en ambos.
+ */
 class LangFilesTest {
 
     private static JsonObject load(String name) throws IOException {
@@ -24,17 +28,14 @@ class LangFilesTest {
     }
 
     @Test
-    void bothLanguagesHaveTheSameKeys() throws IOException {
+    void spanishContainsEveryEnglishKey() throws IOException {
         Set<String> es = new TreeSet<>(load("es_es.json").keySet());
         Set<String> en = new TreeSet<>(load("en_us.json").keySet());
 
-        Set<String> onlySpanish = new TreeSet<>(es);
-        onlySpanish.removeAll(en);
         Set<String> onlyEnglish = new TreeSet<>(en);
         onlyEnglish.removeAll(es);
 
-        assertEquals(Set.of(), onlySpanish, "claves solo en es_es.json");
-        assertEquals(Set.of(), onlyEnglish, "claves solo en en_us.json");
+        assertEquals(Set.of(), onlyEnglish, "claves de en_us.json que faltan en es_es.json");
     }
 
     @Test

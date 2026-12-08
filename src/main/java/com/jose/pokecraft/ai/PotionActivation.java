@@ -32,6 +32,11 @@ public final class PotionActivation {
                     (int) LookIndicatorManager.LOOK_RANGE), true);
             return;
         }
+        forMob(player, mob);
+    }
+
+    /** Aplica el efecto del slot de poción de un aliado propio ya validado (rueda de órdenes y botón central). */
+    public static void forMob(ServerPlayer player, Mob mob) {
         Component name = MobStrengthManager.coloredName(mob, mob.hasCustomName() ? mob.getCustomName() : mob.getDisplayName());
         if (MobOrderManager.isVengeance(mob)) {
             player.displayClientMessage(Component.translatable("message.pokecraft.vengeance.untouchable", name), true);

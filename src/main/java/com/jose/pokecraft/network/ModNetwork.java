@@ -3,6 +3,8 @@ package com.jose.pokecraft.network;
 import com.jose.pokecraft.PokeCraftMod;
 import com.jose.pokecraft.ai.DirectAttackManager;
 import com.jose.pokecraft.ai.PotionActivation;
+import com.jose.pokecraft.ai.WheelActions;
+import com.jose.pokecraft.client.wheel.WheelClient;
 import com.jose.pokecraft.client.hud.ModeStatusOverlay;
 import com.jose.pokecraft.client.pokedex.ClientPokedexHandler;
 import com.jose.pokecraft.pokedex.EntityConfig;
@@ -29,6 +31,13 @@ public class ModNetwork {
         registrar.playToServer(CancelDirectAttackPayload.TYPE, CancelDirectAttackPayload.STREAM_CODEC, ModNetwork::handleCancel);
         registrar.playToServer(DirectAttackRequestPayload.TYPE, DirectAttackRequestPayload.STREAM_CODEC, ModNetwork::handleDirectAttack);
         registrar.playToServer(ApplyPotionRequestPayload.TYPE, ApplyPotionRequestPayload.STREAM_CODEC, ModNetwork::handleApplyPotion);
+
+        // Rueda de órdenes del bastón: petición (mantener clic derecho), respuesta con la rueda y opción elegida.
+        registrar.playToServer(WheelOpenRequestPayload.TYPE, WheelOpenRequestPayload.STREAM_CODEC, ModNetwork::handleWheelOpen);
+        registrar.playToServer(WheelSelectPayload.TYPE, WheelSelectPayload.STREAM_CODEC, ModNetwork::handleWheelSelect);
+        // La lambda evita cargar la clase de cliente en un servidor dedicado.
+        registrar.playToClient(WheelOpenPayload.TYPE, WheelOpenPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> WheelClient.onOpen(payload)));
 
         // PokéDex: el cliente pide sus datos al abrirla y el servidor responde con el mapa completo.
         registrar.playToServer(PokedexRequestPayload.TYPE, PokedexRequestPayload.STREAM_CODEC, ModNetwork::handlePokedexRequest);
@@ -83,6 +92,22 @@ public class ModNetwork {
                     && !player.isShiftKeyDown()
                     && player.getMainHandItem().is(PokeCraftMod.TRAINING_STAFF.get())) {
                 DirectAttackManager.startDirectAttackFromLook(player);
+            }
+        });
+    }
+
+    private static void handleWheelOpen(WheelOpenRequestPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (context.player() instanceof ServerPlayer player) {
+                WheelActions.openRequest(player);
+            }
+        });
+    }
+
+    private static void handleWheelSelect(WheelSelectPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (context.player() instanceof ServerPlayer player) {
+                WheelActions.select(player, payload.entityId(), payload.action());
             }
         });
     }

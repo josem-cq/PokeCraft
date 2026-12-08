@@ -98,9 +98,7 @@ public class ModEventHandlers {
     /**
      * Clic izquierdo con el bastón en la mano principal:
      *  - Con Shift: cancela el ataque directo (el golpe vanilla no se toca).
-     *  - Sobre un aliado propio en modo Quieto: no se alterna nada; el golpe vanilla funciona como daño normal.
-     *  - Sobre un aliado propio en cualquier otro modo: alterna su estado PVP/PVE (se guarda en sus datos
-     *    persistentes y viaja con la bola / el tarro) y se cancela el golpe.
+     *  - Sobre un aliado propio: no hace nada especial (el estado PVP/PVE se cambia desde la rueda de órdenes).
      *  - Sobre cualquier otra entidad: ataque directo de todos los aliados (el golpe vanilla se ejecuta igual).
      * (Con el bastón en la mano secundaria no se hace nada: el ataque siempre usa la mano principal.)
      */
@@ -111,23 +109,6 @@ public class ModEventHandlers {
 
         if (player.isShiftKeyDown()) {
             DirectAttackManager.cancelDirectAttack(player);
-            return;
-        }
-
-        // Los mobs multi-parte reciben el golpe en una PartEntity: se sube al padre.
-        LivingEntity clicked = CaptureRules.resolveTarget(event.getTarget());
-        if (clicked instanceof Mob ally
-                && MobOrderManager.isFriendly(ally)
-                && !MobOrderManager.isVengeance(ally)
-                && player.getUUID().equals(MobOrderManager.getOwnerId(ally))) {
-            // Quieto: el clic es un golpe normal (el dueño solo puede dañar a su aliado en este modo).
-            if (MobOrderManager.getOrder(ally) == MobOrder.STAY) return;
-
-            boolean pvp = MobOrderManager.togglePvp(ally);
-            MobStatusDisplay.showPvpToggled(player, ally, pvp);
-            event.getEntity().level().playSound(null, ally.blockPosition(),
-                    SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.PLAYERS, 0.8f, pvp ? 0.8f : 1.4f);
-            event.setCanceled(true);
             return;
         }
 
@@ -181,72 +162,10 @@ public class ModEventHandlers {
             if (!persistent.contains("PokeCraftFriendly")) return;
             if (!player.getUUID().equals(persistent.getUUID("OwnerUUID"))) return;
 
-            // Shift + palo en la mano principal es la orden "Todos quietos" (se resuelve en onRightClickItem, que el
-            // cliente dispara a continuación porque aquí no se consume la interacción). Tiene prioridad sobre
-            // recuperar al mob; para recuperarlo hay que agacharse con cualquier otro objeto o con la mano vacía.
-            if (player.isShiftKeyDown() && mainHand.is(PokeCraftMod.TRAINING_STAFF.get())) return;
-
-            // 1. RECUPERAR AL MOB: Solo si el jugador está agachado (Shift + Clic derecho)
-            if (player.isShiftKeyDown()) {
-                CompoundTag entityTag = new CompoundTag();
-                target.save(entityTag);
-                entityTag.remove("UUID");
-
-                // La bola de origen, el modo y el estado PVP/PVE viajan en los datos persistentes del mob
-                // ("NeoForgeData"), que target.save() ya incluye en el NBT. CapturedBall lee de ahí la bola y la graba
-                // también en la clave de primer nivel que usan el tarro y los tooltips (sin ella el tarro devolvía
-                // siempre una Poké Ball básica).
-                ItemStack filledPokeball = CapturedBall.createFilled(CapturedBall.resolve(entityTag), entityTag,
-                        target.hasCustomName() ? target.getCustomName() : null);
-
-                if (!player.addItem(filledPokeball)) {
-                    player.drop(filledPokeball, false);
-                }
-
-                event.getLevel().playSound(null, target.blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 1.0f, 1.0f);
-                target.discard();
-
-                event.setCancellationResult(InteractionResult.SUCCESS);
-                event.setCanceled(true);
-                return;
-            }
-
-            // 2. DAR ÓRDENES TÁCTICAS CON EL PALO (Mano principal o secundaria)
-            boolean mainHasStick = mainHand.is(PokeCraftMod.TRAINING_STAFF.get());
-            boolean offHasStick = offHand.is(PokeCraftMod.TRAINING_STAFF.get());
-
-            if (mainHasStick || offHasStick) {
-                // Vanilla envía UN paquete de interacción POR MANO por cada clic derecho (el cliente no
-                // consume la interacción, así que prueba main hand y luego off hand). Hay que cambiar de modo
-                // solo en el evento de la mano que realmente sostiene el bastón; si no, un clic con el bastón en la
-                // mano principal avanzaba el ciclo DOS veces y con 4 modos solo se veían 2 de ellos.
-                boolean handlesThisEvent = event.getItemStack().is(PokeCraftMod.TRAINING_STAFF.get())
-                        && (event.getHand() == InteractionHand.MAIN_HAND || !mainHasStick);
-
-                if (!handlesThisEvent) {
-                    // Evento de la otra mano: se absorbe sin hacer nada (evita acciones vanilla con esa mano).
-                    event.setCancellationResult(InteractionResult.SUCCESS);
-                    event.setCanceled(true);
-                    return;
-                }
-
-                // Las órdenes solo tienen sentido en Mob (los que tienen IA de metas)
-                if (target instanceof Mob mob) {
-                    // Cambia al siguiente modo (seguir -> quieto -> proteger -> ataque -> libre), lo guarda en el NBT
-                    // persistente y reinstala la IA del mob en el mismo tick. El estado PVP/PVE no se toca.
-                    MobOrder newOrder = MobOrderManager.cycleOrder(mob);
-
-                    // Dos líneas independientes: el modo y, debajo, el estado PVP/PVE.
-                    if (player instanceof ServerPlayer serverPlayer) {
-                        MobStatusDisplay.showOrderChanged(serverPlayer, mob, newOrder);
-                    }
-
-                    event.getLevel().playSound(null, target.blockPosition(), SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.PLAYERS, 0.8f, 1.2f);
-                }
-                event.setCancellationResult(InteractionResult.SUCCESS);
-                event.setCanceled(true);
-                return;
-            }
+            // Con el bastón en la mano las órdenes se dan con la rueda (clic derecho mantenido, ver WheelClient) y
+            // Shift + clic derecho es "Todos quietos" (se resuelve en onRightClickItem). Guardar al mob en su bola
+            // es ahora una opción de la rueda. Este clic no hace nada aquí.
+            if (mainHand.is(PokeCraftMod.TRAINING_STAFF.get()) || offHand.is(PokeCraftMod.TRAINING_STAFF.get())) return;
 
             // 3. CURAR AL MOB CON COMIDA (si sostiene comida válida)
             FoodProperties food = heldItem.getFoodProperties(target);

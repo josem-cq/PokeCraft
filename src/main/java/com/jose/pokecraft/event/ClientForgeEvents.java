@@ -35,20 +35,6 @@ public class ClientForgeEvents {
     }
  
     /**
-     * Botón central del ratón (el de "elegir bloque") con el bastón en la mano principal: pide activar el efecto del
-     * slot de poción del aliado al que se mira (hasta 80 bloques; lo resuelve el servidor). Se cancela el "elegir
-     * bloque" vanilla para que no cambie la mano a la vez.
-     */
-    @SubscribeEvent
-    public static void onPickKey(InputEvent.InteractionKeyMappingTriggered event) {
-        if (!event.isPickBlock()) return;
-        var player = net.minecraft.client.Minecraft.getInstance().player;
-        if (player == null || !player.getMainHandItem().is(PokeCraftMod.TRAINING_STAFF.get())) return;
-        event.setCanceled(true);
-        PacketDistributor.sendToServer(ApplyPotionRequestPayload.INSTANCE);
-    }
-
-    /**
      * Clic izquierdo con el bastón apuntando a un bloque cercano: el rayo del servidor decide si hay una entidad
      * visible antes de ese bloque (el bloque la tapa si está delante). Con Shift ya lo cancela el servidor.
      * LeftClickBlock también se publica en el hilo del servidor integrado, por eso se filtra por lado cliente.
