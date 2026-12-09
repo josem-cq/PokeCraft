@@ -50,6 +50,8 @@ public class WheelScreen extends Screen {
     private static final double RING_RADIUS = 1.535D;
     /** El hueco apuntado se agranda un poco, como en la referencia. */
     private static final float HOVER_SCALE = 1.05F;
+    /** Fracción del alto de la sección del icono que ocupa el icono. */
+    private static final float ICON_FILL = 0.55F;
     private static final long KEY_REPEAT_GUARD_MS = 250L;
     private static final double INV_SQRT2 = 0.70710678D;
 
@@ -316,14 +318,6 @@ public class WheelScreen extends Screen {
         renderBlurredBackground(partialTick);
         g.fill(0, 0, width, height, 0x40000000);
 
-        // Circunferencia tenue que pasa por los centros de los huecos.
-        for (int deg = 0; deg < 360; deg += 2) {
-            double rad = Math.toRadians(deg);
-            int px = cx + (int) Math.round(ringRadius * Math.sin(rad));
-            int py = cy - (int) Math.round(ringRadius * Math.cos(rad));
-            g.fill(px, py, px + 1, py + 1, 0x38FFFFFF);
-        }
-
         int hovered = hoveredIndex(mouseX, mouseY);
         Slot[] slots = slots();
         for (int i = 0; i < SLOTS; i++) {
@@ -369,17 +363,18 @@ public class WheelScreen extends Screen {
         g.fill(x, y, x + slotW, y + iconH, iconBg);
         g.fill(x, y + iconH, x + slotW, y + slotH, 0xE6080808);
 
-        int pixel = Math.max(1, (iconH - 4) / 16);
+        // El icono ocupa solo ~55 % del alto de su sección (escala fraccionaria: 1 = 16 px).
+        float iconScale = Math.max(0.5F, iconH * ICON_FILL / 16.0F);
         int icx = x + slotW / 2;
         int icy = y + iconH / 2;
         if (!stack.isEmpty()) {
             g.pose().pushPose();
-            g.pose().translate(icx - 8 * pixel, icy - 8 * pixel, 0.0F);
-            g.pose().scale(pixel, pixel, 1.0F);
+            g.pose().translate(icx - 8 * iconScale, icy - 8 * iconScale, 0.0F);
+            g.pose().scale(iconScale, iconScale, 1.0F);
             g.renderItem(stack, 0, 0);
             g.pose().popPose();
         } else if (texture != null) {
-            WheelIcons.draw(g, texture, icx, icy, pixel * 16, dim, texture == potionGhost ? 0.65F : 1.0F);
+            WheelIcons.draw(g, texture, icx, icy, Math.round(16 * iconScale), dim, texture == potionGhost ? 0.65F : 1.0F);
         }
         if (dim > 0.0F) {
             g.fill(x, y, x + slotW, y + iconH, ((int) (dim * 200.0F) << 24));
