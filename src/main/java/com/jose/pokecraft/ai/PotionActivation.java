@@ -1,6 +1,5 @@
 package com.jose.pokecraft.ai;
 
-import com.jose.pokecraft.level.MobLevelData;
 import com.jose.pokecraft.level.MobLevelManager;
 import com.jose.pokecraft.pokedex.MobStrengthManager;
 import net.minecraft.core.particles.ParticleTypes;
@@ -29,7 +28,7 @@ public final class PotionActivation {
         if (!(looked instanceof Mob mob) || !MobOrderManager.isFriendly(mob)
                 || !player.getUUID().equals(MobOrderManager.getOwnerId(mob))) {
             player.displayClientMessage(Component.translatable("message.pokecraft.potion.no_target",
-                    (int) LookIndicatorManager.LOOK_RANGE), true);
+                    (int) StaffEnchants.reach(player)), true);
             return;
         }
         forMob(player, mob);
@@ -45,14 +44,8 @@ public final class PotionActivation {
 
         switch (MobLevelManager.activatePotion(mob)) {
             case NO_POTION -> player.displayClientMessage(Component.translatable("message.pokecraft.potion.none", name), true);
-            case COOLDOWN -> player.displayClientMessage(Component.translatable("message.pokecraft.potion.cooldown",
-                    MobLevelManager.effectsText(MobLevelManager.readLive(mob)), name,
-                    MobLevelManager.formatTicks(MobLevelManager.potionCooldownLeft(mob))), true);
+            case COOLDOWN -> { } // el cooldown se ve en la rueda
             case OK -> {
-                MobLevelData data = MobLevelManager.readLive(mob);
-                player.displayClientMessage(Component.translatable("message.pokecraft.potion.applied",
-                        MobLevelManager.effectsText(data), name,
-                        MobLevelManager.formatTicks(MobLevelManager.potionDuration(data))), true);
                 if (mob.level() instanceof ServerLevel level) {
                     level.sendParticles(ParticleTypes.WITCH, mob.getX(), mob.getY(0.6D), mob.getZ(), 14, 0.4D, 0.4D, 0.4D, 0.02D);
                     level.playSound(null, mob.blockPosition(), SoundEvents.BREWING_STAND_BREW, SoundSource.NEUTRAL, 0.8F, 1.2F);

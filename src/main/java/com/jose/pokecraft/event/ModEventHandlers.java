@@ -3,6 +3,7 @@ package com.jose.pokecraft.event;
 import com.jose.pokecraft.PokeCraftMod;
 import com.jose.pokecraft.ai.DirectAttackManager;
 import com.jose.pokecraft.ai.MobOrder;
+import com.jose.pokecraft.ai.AllyGlowManager;
 import com.jose.pokecraft.ai.LookIndicatorManager;
 import com.jose.pokecraft.ai.MobOrderManager;
 import com.jose.pokecraft.ai.MobStatusDisplay;
@@ -310,12 +311,14 @@ public class ModEventHandlers {
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             LookIndicatorManager.tick(player);
+            AllyGlowManager.tick(player);
         }
     }
 
     @SubscribeEvent
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         LookIndicatorManager.forget(event.getEntity().getUUID());
+        AllyGlowManager.forget(event.getEntity().getUUID());
     }
 
     // Sincronización de nombre en Yunque

@@ -72,12 +72,13 @@ public final class DirectAttackManager {
         AimRay.Aim aim = AimRay.of(player);
         Vec3 eye = aim.origin();
         Vec3 look = aim.direction();
-        Vec3 end = eye.add(look.scale(LOOK_RANGE));
+        double reach = StaffEnchants.reach(player);
+        Vec3 end = eye.add(look.scale(reach));
 
         // Un bloque sólido antes de la entidad la tapa: el rayo se acorta hasta él.
         HitResult blockHit = player.level().clip(new ClipContext(
                 eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-        double limitSqr = LOOK_RANGE * LOOK_RANGE;
+        double limitSqr = reach * reach;
         if (blockHit.getType() != HitResult.Type.MISS) {
             limitSqr = blockHit.getLocation().distanceToSqr(eye);
         }
@@ -94,7 +95,7 @@ public final class DirectAttackManager {
             // Asistencia de puntería: a 200 bloques un mob mide un par de píxeles, así que la caja de impacto
             // crece con la distancia (+1 bloque cada 100). Cerca es prácticamente la caja real.
             double distance = Math.sqrt(candidate.distanceToSqr(eye));
-            AABB box = candidate.getBoundingBox().inflate(0.25D + distance * 0.01D);
+            AABB box = candidate.getBoundingBox().inflate((0.25D + distance * 0.01D) * StaffEnchants.aimToleranceFactor(candidate));
 
             double hitSqr;
             if (box.contains(eye)) {

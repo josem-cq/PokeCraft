@@ -34,6 +34,7 @@ PokeCraft/
 │   │   │               │   │   ├── StayPutGoal.java
 │   │   │               │   │   └── TargetGuardGoal.java
 │   │   │               │   ├── AimRay.java
+│   │   │               │   ├── AllyGlowManager.java
 │   │   │               │   ├── DirectAttackManager.java
 │   │   │               │   ├── LookIndicatorManager.java
 │   │   │               │   ├── MobOrder.java
@@ -41,6 +42,7 @@ PokeCraft/
 │   │   │               │   ├── MobRetrieval.java
 │   │   │               │   ├── MobStatusDisplay.java
 │   │   │               │   ├── PotionActivation.java
+│   │   │               │   ├── StaffEnchants.java
 │   │   │               │   ├── VengeanceManager.java
 │   │   │               │   ├── WheelActions.java
 │   │   │               │   └── WildReleaseManager.java
@@ -83,6 +85,7 @@ PokeCraft/
 │   │   │               │   │   ├── WheelIcons.java
 │   │   │               │   │   └── WheelScreen.java
 │   │   │               │   ├── AimClient.java
+│   │   │               │   ├── AllyGlowClient.java
 │   │   │               │   └── StaffArmPose.java
 │   │   │               ├── entity/
 │   │   │               │   └── PokeballProjectileEntity.java
@@ -118,9 +121,11 @@ PokeCraft/
 │   │   │               │   ├── AnimalPanicMixin.java
 │   │   │               │   ├── BreezeMixin.java
 │   │   │               │   ├── EntityMixin.java
+│   │   │               │   ├── MinecraftGlowMixin.java
 │   │   │               │   └── ShootTongueMixin.java
 │   │   │               ├── network/
 │   │   │               │   ├── AimRayPayload.java
+│   │   │               │   ├── AllyGlowPayload.java
 │   │   │               │   ├── CancelDirectAttackPayload.java
 │   │   │               │   ├── DirectAttackRequestPayload.java
 │   │   │               │   ├── EntityConfigEditPayload.java
@@ -213,26 +218,37 @@ PokeCraft/
 │   │   │   ├── data/
 │   │   │   │   ├── minecraft/
 │   │   │   │   │   └── tags/
-│   │   │   │   │       └── block/
-│   │   │   │   │           └── mineable/
-│   │   │   │   │               └── axe.json
+│   │   │   │   │       ├── block/
+│   │   │   │   │       │   └── mineable/
+│   │   │   │   │       │       └── axe.json
+│   │   │   │   │       └── enchantment/
+│   │   │   │   │           ├── in_enchanting_table.json
+│   │   │   │   │           ├── non_treasure.json
+│   │   │   │   │           ├── on_random_loot.json
+│   │   │   │   │           └── tradeable.json
 │   │   │   │   └── pokecraft/
+│   │   │   │       ├── enchantment/
+│   │   │   │       │   ├── reach.json
+│   │   │   │       │   └── resonance.json
 │   │   │   │       ├── loot_table/
 │   │   │   │       │   └── blocks/
 │   │   │   │       │       └── training_table.json
-│   │   │   │       └── recipe/
-│   │   │   │           ├── greatball.json
-│   │   │   │           ├── masterball.json
-│   │   │   │           ├── mob_jar.json
-│   │   │   │           ├── pocket_microcircuit.json
-│   │   │   │           ├── pokeball.json
-│   │   │   │           ├── quiver.json
-│   │   │   │           ├── superball.json
-│   │   │   │           ├── training_staff.json
-│   │   │   │           ├── training_table.json
-│   │   │   │           ├── ultraball.json
-│   │   │   │           ├── wild_release.json
-│   │   │   │           └── xp_treat.json
+│   │   │   │       ├── recipe/
+│   │   │   │       │   ├── greatball.json
+│   │   │   │       │   ├── masterball.json
+│   │   │   │       │   ├── mob_jar.json
+│   │   │   │       │   ├── pocket_microcircuit.json
+│   │   │   │       │   ├── pokeball.json
+│   │   │   │       │   ├── quiver.json
+│   │   │   │       │   ├── superball.json
+│   │   │   │       │   ├── training_staff.json
+│   │   │   │       │   ├── training_table.json
+│   │   │   │       │   ├── ultraball.json
+│   │   │   │       │   ├── wild_release.json
+│   │   │   │       │   └── xp_treat.json
+│   │   │   │       └── tags/
+│   │   │   │           └── item/
+│   │   │   │               └── training_staff_enchantable.json
 │   │   │   ├── META-INF/
 │   │   │   │   ├── enumextensions.json
 │   │   │   │   └── mods.toml

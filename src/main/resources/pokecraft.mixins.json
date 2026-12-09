@@ -9,6 +9,9 @@
     "BreezeMixin",
     "AnimalPanicMixin"
   ],
+  "client": [
+    "MinecraftGlowMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

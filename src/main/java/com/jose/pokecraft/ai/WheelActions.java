@@ -28,9 +28,11 @@ public final class WheelActions {
     public static final int ACTION_DIRECT_ATTACK = 20;
     public static final int ACTION_CANCEL = 21;
 
-    /** Margen sobre los 80 bloques de alcance para tolerar el movimiento durante la rueda. */
-    private static final double MAX_DISTANCE = 90.0D;
-    private static final double MAX_DISTANCE_SQR = MAX_DISTANCE * MAX_DISTANCE;
+    /** La rueda se cierra sin elegir nada (suelta fuera de las opciones): solo se vuelve a mostrar el indicador. */
+    public static final int ACTION_CLOSE = 30;
+
+    /** Margen sobre el alcance para tolerar el movimiento durante la rueda. */
+    private static final double DISTANCE_MARGIN = 10.0D;
 
     private WheelActions() {}
 
@@ -78,9 +80,18 @@ public final class WheelActions {
                 usable ? MobLevelManager.potionCooldownLeft(mob) : 0);
     }
 
-    /** El jugador soltó el clic derecho sobre una opción de la rueda. */
+    /** El jugador soltó el clic derecho sobre una opción de la rueda (o la cerró sin elegir). */
     public static void select(ServerPlayer player, int entityId, int action) {
         if (!holdsStaff(player)) return;
+        run(player, entityId, action);
+        // Las opciones W/S dejan la rueda abierta; con cualquier otra (o al cerrarla) el indicador vuelve a salir.
+        if (action != ACTION_POTION && action != ACTION_TOGGLE_PVP) {
+            LookIndicatorManager.rearm(player.getUUID());
+        }
+    }
+
+    private static void run(ServerPlayer player, int entityId, int action) {
+        if (action == ACTION_CLOSE) return;
 
         // "Cancelar" es global y no necesita el mob apuntado.
         if (action == ACTION_CANCEL) {
@@ -89,8 +100,10 @@ public final class WheelActions {
         }
 
         Entity entity = player.serverLevel().getEntity(entityId);
+        double maxDistance = Math.max(StaffEnchants.reach(player),
+                StaffEnchants.pierces(player) ? StaffEnchants.RESONANCE_RANGE : 0.0D) + DISTANCE_MARGIN;
         if (!(entity instanceof LivingEntity target) || !target.isAlive()
-                || target.distanceToSqr(player) > MAX_DISTANCE_SQR) return;
+                || target.distanceToSqr(player) > maxDistance * maxDistance) return;
 
         boolean own = target instanceof Mob m && MobOrderManager.isFriendly(m)
                 && player.getUUID().equals(MobOrderManager.getOwnerId(m));
@@ -112,12 +125,10 @@ public final class WheelActions {
             MobOrder order = MobOrder.byId(action);
             if (MobOrderManager.getOrder(mob) == order) return;
             MobOrderManager.setOrder(mob, order);
-            MobStatusDisplay.showOrderChanged(player, mob, order);
             mob.level().playSound(null, mob.blockPosition(), SoundEvents.NOTE_BLOCK_PLING.value(),
                     SoundSource.PLAYERS, 0.8f, 1.2f);
         } else if (action == ACTION_TOGGLE_PVP) {
             boolean pvp = MobOrderManager.togglePvp(mob);
-            MobStatusDisplay.showPvpToggled(player, mob, pvp);
             mob.level().playSound(null, mob.blockPosition(), SoundEvents.NOTE_BLOCK_PLING.value(),
                     SoundSource.PLAYERS, 0.8f, pvp ? 0.8f : 1.4f);
             // La rueda sigue abierta (tecla S): se le manda el estado nuevo.

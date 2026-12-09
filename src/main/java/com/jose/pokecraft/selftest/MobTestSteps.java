@@ -3,6 +3,7 @@ package com.jose.pokecraft.selftest;
 import com.jose.pokecraft.PokeCraftMod;
 import com.jose.pokecraft.ai.MobOrder;
 import com.jose.pokecraft.ai.MobOrderManager;
+import com.jose.pokecraft.ai.WheelActions;
 import com.jose.pokecraft.block.MobJarBlockEntity;
 import com.jose.pokecraft.item.CapturedBall;
 import com.jose.pokecraft.item.PokeballItem;
@@ -265,17 +266,21 @@ public final class MobTestSteps {
                     }
                     return null;
                 }
-                // Ciclo con el bastón (clic derecho sobre el mob).
-                MobOrderManager.setOrder(mob, MobOrder.FOLLOW);
+                // Rueda de órdenes: cada modo elegido con el bastón en la mano debe aplicarse.
+                MobOrderManager.setOrder(mob, MobOrder.STAY);
                 c.holdOnly(new ItemStack(PokeCraftMod.TRAINING_STAFF.get()));
-                PlayerInteractEvent.EntityInteract ev = c.post(
-                        new PlayerInteractEvent.EntityInteract(c.player, InteractionHand.MAIN_HAND, mob));
-                c.clearHands();
-                if (!ev.isCanceled()) problems.add("el clic con el bastón no se consumió");
-                if (MobOrderManager.getOrder(mob) != MobOrder.FOLLOW.next()) {
-                    problems.add("el bastón no avanzó el modo (quedó en " + MobOrderManager.getOrder(mob) + ")");
+                try {
+                    for (MobOrder order : orders) {
+                        if (MobOrderManager.getOrder(mob) == order) continue; // la rueda no repite el modo actual
+                        WheelActions.select(c.player, mob.getId(), order.ordinal());
+                        if (MobOrderManager.getOrder(mob) != order) {
+                            problems.add("la rueda no aplicó el modo " + order + " (quedó en " + MobOrderManager.getOrder(mob) + ")");
+                        }
+                    }
+                } finally {
+                    c.clearHands();
                 }
-                return summary(problems, warnings, "los 5 modos se aplican y guardan; el bastón cicla el modo");
+                return summary(problems, warnings, "los 5 modos se aplican y guardan; la rueda del bastón los cambia");
             }
         };
     }
@@ -680,17 +685,14 @@ public final class MobTestSteps {
             int levelBefore = MobLevelManager.readLive(mob).level;
 
             List<ItemStack> before = c.snapshotInventory();
-            c.clearHands();
-            PlayerInteractEvent.EntityInteract ev;
-            try {
-                c.player.setShiftKeyDown(true);
-                ev = c.post(new PlayerInteractEvent.EntityInteract(c.player, InteractionHand.MAIN_HAND, mob));
-            } finally {
-                c.player.setShiftKeyDown(false);
-            }
             List<String> problems = new ArrayList<>();
-            if (!ev.isCanceled()) problems.add("el evento de Shift + clic derecho no se consumió");
-            if (!mob.isRemoved()) return Verdict.fail("Shift + clic derecho no recogió al mob");
+            c.holdOnly(new ItemStack(PokeCraftMod.TRAINING_STAFF.get()));
+            try {
+                WheelActions.select(c.player, mob.getId(), WheelActions.ACTION_RETRIEVE);
+            } finally {
+                c.clearHands();
+            }
+            if (!mob.isRemoved()) return Verdict.fail("la opción «recoger» de la rueda no recogió al mob");
             ItemStack got = c.takeNewBall(before);
             if (got == null) return Verdict.fail("el mob desapareció pero no llegó ninguna bola al inventario");
 
@@ -715,7 +717,7 @@ public final class MobTestSteps {
                     problems.add("al volver a liberar pierde el nivel");
                 }
             }
-            return summary(problems, List.of(), "Shift + clic derecho devuelve la bola y conserva modo, PVP y nivel");
+            return summary(problems, List.of(), "recoger desde la rueda devuelve la bola y conserva modo, PVP y nivel");
         });
     }
 

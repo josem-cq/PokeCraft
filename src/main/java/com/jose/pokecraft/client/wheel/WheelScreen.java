@@ -249,6 +249,8 @@ public class WheelScreen extends Screen {
         finished = true;
         if (hovered >= 0) {
             PacketDistributor.sendToServer(new WheelSelectPayload(entityId, slots()[hovered].action()));
+        } else {
+            PacketDistributor.sendToServer(new WheelSelectPayload(entityId, WheelActions.ACTION_CLOSE));
         }
         onClose();
     }
@@ -272,6 +274,7 @@ public class WheelScreen extends Screen {
                 && (mc.player.getMainHandItem().is(PokeCraftMod.TRAINING_STAFF.get())
                 || mc.player.getOffhandItem().is(PokeCraftMod.TRAINING_STAFF.get()));
         if (target == null || !target.isAlive() || !holdsStaff) {
+            if (!finished) PacketDistributor.sendToServer(new WheelSelectPayload(entityId, WheelActions.ACTION_CLOSE));
             finished = true;
             onClose();
             return;

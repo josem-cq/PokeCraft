@@ -76,17 +76,19 @@ public final class AimClient {
         }
     }
 
-    private static void send(Minecraft mc, LocalPlayer player, boolean force) {
-        Vec3 origin;
-        Vec3 direction;
+    /** Rayo de apuntado actual: {origen, dirección unitaria}. */
+    public static Vec3[] currentRay(Minecraft mc, LocalPlayer player) {
         Camera camera = mc.gameRenderer.getMainCamera();
         if (useCameraRay(mc, camera)) {
-            origin = camera.getPosition();
-            direction = new Vec3(camera.getLookVector());
-        } else {
-            origin = player.getEyePosition(1.0F);
-            direction = player.getViewVector(1.0F);
+            return new Vec3[] {camera.getPosition(), new Vec3(camera.getLookVector())};
         }
+        return new Vec3[] {player.getEyePosition(1.0F), player.getViewVector(1.0F)};
+    }
+
+    private static void send(Minecraft mc, LocalPlayer player, boolean force) {
+        Vec3[] ray = currentRay(mc, player);
+        Vec3 origin = ray[0];
+        Vec3 direction = ray[1];
 
         boolean changed = lastOrigin == null
                 || origin.distanceToSqr(lastOrigin) > MIN_ORIGIN_CHANGE_SQR

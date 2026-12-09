@@ -43,6 +43,10 @@ public class ModNetwork {
         registrar.playToClient(WheelOpenPayload.TYPE, WheelOpenPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> WheelClient.onOpen(payload)));
 
+        // Resonancia: aliados que brillan en el cliente de su dueño.
+        registrar.playToClient(AllyGlowPayload.TYPE, AllyGlowPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.jose.pokecraft.client.AllyGlowClient.set(payload.ids())));
+
         // PokéDex: el cliente pide sus datos al abrirla y el servidor responde con el mapa completo.
         registrar.playToServer(PokedexRequestPayload.TYPE, PokedexRequestPayload.STREAM_CODEC, ModNetwork::handlePokedexRequest);
         // La lambda (y no una referencia a método) evita cargar la clase de cliente en un servidor dedicado.
