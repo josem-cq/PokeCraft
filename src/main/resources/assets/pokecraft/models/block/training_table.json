@@ -1,12 +1,47 @@
 {
-  "parent": "minecraft:block/cube",
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
   "textures": {
     "particle": "pokecraft:block/training_table_side",
     "down": "pokecraft:block/training_table_bottom",
     "up": "pokecraft:block/training_table_top",
-    "north": "pokecraft:block/training_table_side",
-    "south": "pokecraft:block/training_table_side",
+    "north": "pokecraft:block/training_table_front",
+    "south": "pokecraft:block/training_table_front",
     "east": "pokecraft:block/training_table_side",
-    "west": "pokecraft:block/training_table_side"
-  }
+    "west": "pokecraft:block/training_table_side",
+    "down_e": "pokecraft:block/training_table_bottom_emissive",
+    "up_e": "pokecraft:block/training_table_top_emissive",
+    "north_e": "pokecraft:block/training_table_front_emissive",
+    "south_e": "pokecraft:block/training_table_front_emissive",
+    "east_e": "pokecraft:block/training_table_side_emissive",
+    "west_e": "pokecraft:block/training_table_side_emissive"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 16, 16],
+      "faces": {
+        "down":  { "texture": "#down",  "cullface": "down" },
+        "up":    { "texture": "#up",    "cullface": "up" },
+        "north": { "texture": "#north", "cullface": "north" },
+        "south": { "texture": "#south", "cullface": "south" },
+        "west":  { "texture": "#west",  "cullface": "west" },
+        "east":  { "texture": "#east",  "cullface": "east" }
+      }
+    },
+    {
+      "from": [-0.01, -0.01, -0.01],
+      "to": [16.01, 16.01, 16.01],
+      "shade": false,
+      "light_emission": 15,
+      "faces": {
+        "down":  { "texture": "#down_e",  "cullface": "down" },
+        "up":    { "texture": "#up_e",    "cullface": "up" },
+        "north": { "texture": "#north_e", "cullface": "north" },
+        "south": { "texture": "#south_e", "cullface": "south" },
+        "west":  { "texture": "#west_e",  "cullface": "west" },
+        "east":  { "texture": "#east_e",  "cullface": "east" }
+      }
+    }
+  ]
 }

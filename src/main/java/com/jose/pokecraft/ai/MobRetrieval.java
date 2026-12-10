@@ -12,7 +12,8 @@ import net.minecraft.world.item.ItemStack;
 public final class MobRetrieval {
     private MobRetrieval() {}
 
-    public static void retrieve(ServerPlayer player, LivingEntity target) {
+    /** La bola de origen con el mob dentro (sin quitarlo del mundo). */
+    public static ItemStack toBall(LivingEntity target) {
         CompoundTag entityTag = new CompoundTag();
         target.save(entityTag);
         entityTag.remove("UUID");
@@ -20,8 +21,12 @@ public final class MobRetrieval {
         // La bola de origen, el modo y el estado PVP/PVE viajan en los datos persistentes del mob
         // ("NeoForgeData"), que target.save() ya incluye en el NBT. CapturedBall lee de ahí la bola y la graba
         // también en la clave de primer nivel que usan el tarro y los tooltips.
-        ItemStack filledPokeball = CapturedBall.createFilled(CapturedBall.resolve(entityTag), entityTag,
+        return CapturedBall.createFilled(CapturedBall.resolve(entityTag), entityTag,
                 target.hasCustomName() ? target.getCustomName() : null);
+    }
+
+    public static void retrieve(ServerPlayer player, LivingEntity target) {
+        ItemStack filledPokeball = toBall(target);
 
         if (!player.addItem(filledPokeball)) {
             player.drop(filledPokeball, false);

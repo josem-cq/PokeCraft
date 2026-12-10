@@ -1,8 +1,9 @@
 {
   "type": "minecraft:crafting_shaped",
-  "pattern": ["CCC", "CBC", "CCC"],
+  "pattern": ["GSG", "SBS", "GSG"],
   "key": {
-    "C": { "item": "minecraft:golden_carrot" },
+    "S": { "item": "minecraft:sugar" },
+    "G": { "item": "minecraft:gold_nugget" },
     "B": { "item": "minecraft:experience_bottle" }
   },
   "result": { "id": "pokecraft:xp_treat", "count": 1 }

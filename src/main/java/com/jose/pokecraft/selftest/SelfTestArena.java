@@ -1,6 +1,11 @@
 package com.jose.pokecraft.selftest;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -22,6 +27,8 @@ public final class SelfTestArena {
     /** Distancia (hacia el norte) a la que está la barrera y a la que quedan los tarros. */
     public static final int WALL_OFFSET = 28;
     public static final int JAR_OFFSET = 31;
+    /** Fila de cofres con las bolas de los aliados del jugador: detrás de la barrera y de los tarros. */
+    public static final int CHEST_OFFSET = 34;
 
     /** Sin actualizaciones de vecinos ni drops: solo cliente + forma conocida. */
     private static final int FLAGS = 2 | 16;
@@ -95,12 +102,19 @@ public final class SelfTestArena {
      * de tarros (8 bloques al norte) solo por encima del suelo. Devuelve cuántos bloques se cambiaron.
      */
     public int cleanRow(int count) {
+        return cleanRow(count, true);
+    }
+
+    /** Como {@link #cleanRow(int)}; con {@code includeChests} false deja intacta la fila de cofres. */
+    public int cleanRow(int count, boolean includeChests) {
         int changed = 0;
         BlockState air = Blocks.AIR.defaultBlockState();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int fromX = origin.getX() - 1;
         int toX = origin.getX() + 2 * count + 2;
-        int[] rows = {origin.getZ() - JAR_OFFSET, origin.getZ() - WALL_OFFSET, origin.getZ() - WALL_OFFSET - 1};
+        int[] rows = includeChests
+                ? new int[] {origin.getZ() - JAR_OFFSET, origin.getZ() - WALL_OFFSET, origin.getZ() - WALL_OFFSET - 1, origin.getZ() - CHEST_OFFSET}
+                : new int[] {origin.getZ() - JAR_OFFSET, origin.getZ() - WALL_OFFSET, origin.getZ() - WALL_OFFSET - 1};
         for (int x = fromX; x <= toX; x++) {
             for (int z : rows) {
                 level.getChunkAt(new BlockPos(x, 0, z));
@@ -142,5 +156,62 @@ public final class SelfTestArena {
                 }
             }
         }
+    }
+
+    private BlockPos chestPos(int slot) {
+        return new BlockPos(origin.getX() + 2 * slot, topY, origin.getZ() - CHEST_OFFSET);
+    }
+
+    /**
+     * Guarda los objetos en cofres de la fila detrás de la barrera (reutiliza los que ya haya con hueco y coloca
+     * los que hagan falta). Construye también la barrera de bedrock delante de ellos. Devuelve cuántos cofres hay.
+     */
+    public int storeInChests(List<ItemStack> items) {
+        if (items.isEmpty()) return 0;
+        int chestsNeeded = (items.size() + 26) / 27 + 8;
+        buildWall(origin.getX() - 1, origin.getX() + 2 * chestsNeeded + 1);
+        int idx = 0;
+        int slot = 0;
+        int used = 0;
+        while (idx < items.size()) {
+            BlockPos pos = chestPos(slot);
+            level.getChunkAt(pos);
+            if (!level.getBlockState(pos).is(Blocks.CHEST)) {
+                level.setBlock(pos, Blocks.CHEST.defaultBlockState(), FLAGS);
+            }
+            if (level.getBlockEntity(pos) instanceof Container chest) {
+                for (int i = 0; i < chest.getContainerSize() && idx < items.size(); i++) {
+                    if (chest.getItem(i).isEmpty()) chest.setItem(i, items.get(idx++));
+                }
+                chest.setChanged();
+                used = slot + 1;
+            }
+            slot++;
+            if (slot > 4000) break;
+        }
+        return used;
+    }
+
+    /** Vacía los cofres de la fila (en un ancho de {@code count} mobs) y devuelve su contenido. */
+    public List<ItemStack> takeChestItems(int count) {
+        List<ItemStack> out = new ArrayList<>();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        int z = origin.getZ() - CHEST_OFFSET;
+        for (int x = origin.getX() - 1; x <= origin.getX() + 2 * count + 2; x++) {
+            level.getChunkAt(new BlockPos(x, 0, z));
+            pos.set(x, topY, z);
+            BlockEntity be = level.getBlockEntity(pos);
+            if (be instanceof Container chest) {
+                for (int i = 0; i < chest.getContainerSize(); i++) {
+                    ItemStack st = chest.getItem(i);
+                    if (!st.isEmpty()) {
+                        out.add(st.copy());
+                        chest.setItem(i, ItemStack.EMPTY);
+                    }
+                }
+                chest.setChanged();
+            }
+        }
+        return out;
     }
 }

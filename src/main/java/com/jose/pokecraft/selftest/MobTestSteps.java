@@ -218,6 +218,14 @@ public final class MobTestSteps {
     // 3. Órdenes
     // ---------------------------------------------------------------------------------------------
 
+    /** Bastón de prueba con Alcance III: las órdenes globales alcanzan a los aliados de la zona (80 bloques). */
+    private static ItemStack staff(SelfTestContext c) {
+        ItemStack stack = new ItemStack(PokeCraftMod.TRAINING_STAFF.get());
+        stack.enchant(c.level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .getHolderOrThrow(com.jose.pokecraft.ai.StaffEnchants.REACH), 3);
+        return stack;
+    }
+
     private static SelfTestStep modes() {
         final int window = 15;
         final MobOrder[] orders = MobOrder.values();
@@ -268,7 +276,7 @@ public final class MobTestSteps {
                 }
                 // Rueda de órdenes: cada modo elegido con el bastón en la mano debe aplicarse.
                 MobOrderManager.setOrder(mob, MobOrder.STAY);
-                c.holdOnly(new ItemStack(PokeCraftMod.TRAINING_STAFF.get()));
+                c.holdOnly(staff(c));
                 try {
                     for (MobOrder order : orders) {
                         if (MobOrderManager.getOrder(mob) == order) continue; // la rueda no repite el modo actual
@@ -290,7 +298,7 @@ public final class MobTestSteps {
             if (!(c.spawnSubject() instanceof Mob mob)) return Verdict.skip("no es un Mob");
             List<String> problems = new ArrayList<>();
             MobOrderManager.setOrder(mob, MobOrder.FOLLOW);
-            c.holdOnly(new ItemStack(PokeCraftMod.TRAINING_STAFF.get()));
+            c.holdOnly(staff(c));
             try {
                 // Shift + bastón sobre el mob NO debe recogerlo (es la orden global).
                 c.player.setShiftKeyDown(true);
@@ -540,7 +548,7 @@ public final class MobTestSteps {
                 case PROTECT_SELF, PROTECT_OWNER -> MobOrderManager.setOrder(mob, MobOrder.PROTECT);
                 case ATTACK, SAME_TYPE -> MobOrderManager.setOrder(mob, MobOrder.ATTACK);
                 case DIRECT -> {
-                    c.holdOnly(new ItemStack(PokeCraftMod.TRAINING_STAFF.get()));
+                    c.holdOnly(staff(c));
                     c.post(new AttackEntityEvent(c.player, dummy));
                     c.clearHands();
                     if (!dummy.getUUID().equals(MobOrderManager.getDirectTargetId(mob))) {
@@ -644,7 +652,7 @@ public final class MobTestSteps {
             if (dummy == null) return Verdict.fail("no se pudo crear el blanco");
             List<String> problems = new ArrayList<>();
             try {
-                c.holdOnly(new ItemStack(PokeCraftMod.TRAINING_STAFF.get()));
+                c.holdOnly(staff(c));
                 c.post(new AttackEntityEvent(c.player, dummy));
                 if (!dummy.getUUID().equals(MobOrderManager.getDirectTargetId(mob))) {
                     return Verdict.fail("el ataque directo no se registró");
@@ -686,7 +694,7 @@ public final class MobTestSteps {
 
             List<ItemStack> before = c.snapshotInventory();
             List<String> problems = new ArrayList<>();
-            c.holdOnly(new ItemStack(PokeCraftMod.TRAINING_STAFF.get()));
+            c.holdOnly(staff(c));
             try {
                 WheelActions.select(c.player, mob.getId(), WheelActions.ACTION_RETRIEVE);
             } finally {

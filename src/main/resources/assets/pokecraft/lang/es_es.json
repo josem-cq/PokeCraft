@@ -202,7 +202,6 @@
   "message.pokecraft.selftest.not_flat": "El selftest solo funciona en un mundo extraplano (superflat).",
   "message.pokecraft.selftest.peaceful": "El selftest necesita una dificultad distinta de Pacífico.",
   "message.pokecraft.selftest.already_running": "Ya hay un selftest en marcha. Usa /pokecraft selftest stop para detenerlo.",
-  "message.pokecraft.selftest.allies_present": "Tienes %s aliados capturados sueltos. Guárdalos en bolas o tarros antes de empezar (las órdenes globales los afectarían).",
   "message.pokecraft.selftest.nothing": "No hay mobs capturables que probar con ese filtro.",
   "message.pokecraft.selftest.started": "Selftest iniciado: %s mobs. No te muevas ni uses objetos hasta que termine. Informe: %s",
   "message.pokecraft.selftest.progress": "Selftest: %s / %s mobs (ahora: %s)",
@@ -216,12 +215,13 @@
   "message.pokecraft.selftest.status_none": "Todavía no se ha ejecutado ningún selftest.",
   "message.pokecraft.selftest.previous_interrupted": "La ejecución anterior terminó de forma inesperada en %s (crash o cierre). Quedó registrado en: %s",
   "message.pokecraft.selftest.resume_none": "No hay una ejecución anterior que reanudar.",
-  "message.pokecraft.selftest.cleaned": "Selftest limpiado: %s entidades de prueba eliminadas, %s bloques restaurados (tarros, muro de bedrock y terreno) y estado restaurado.",
+  "message.pokecraft.selftest.cleaned": "Selftest limpiado: %s entidades de prueba eliminadas, %s bloques restaurados (tarros, cofres, muro de bedrock y terreno), bolas de los cofres devueltas a tu inventario y estado restaurado.",
   "message.pokecraft.selftest.resume_other_dimension": "Para reanudar debes estar en la dimensión de la ejecución anterior (%s).",
   "message.pokecraft.selftest.resumed_at_origin": "Te he llevado a la zona de pruebas original (%s) para reanudar.",
   "enchantment.pokecraft.reach": "Alcance",
   "enchantment.pokecraft.resonance": "Resonancia",
   "enchantment.pokecraft.reach.desc": "Aumenta el alcance del Bastón de Entrenamiento (todas sus funciones): 24, 48 y 80 bloques.",
   "enchantment.pokecraft.resonance.desc": "Tus aliados brillan a través de bloques dentro del alcance del bastón. Nivel II: permite darles órdenes a través de bloques.",
-  "message.pokecraft.out_of_reach": "Fuera de alcance (alcance del bastón: %1$s bloques)"
+  "message.pokecraft.out_of_reach": "Fuera de alcance (alcance del bastón: %1$s bloques)",
+  "message.pokecraft.selftest.allies_stored": "Se guardaron %s aliados tuyos en bolas dentro de cofres detrás de la barrera de bedrock. Vuelven a tu inventario con /pokecraft selftest clean (o al empezar otro selftest)."
 }

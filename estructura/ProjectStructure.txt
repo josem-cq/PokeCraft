@@ -193,8 +193,13 @@ PokeCraft/
 │   │   │   │           ├── block/
 │   │   │   │           │   ├── mob_jar_glass.png
 │   │   │   │           │   ├── training_table_bottom.png
+│   │   │   │           │   ├── training_table_bottom_emissive.png
+│   │   │   │           │   ├── training_table_front.png
+│   │   │   │           │   ├── training_table_front_emissive.png
 │   │   │   │           │   ├── training_table_side.png
-│   │   │   │           │   └── training_table_top.png
+│   │   │   │           │   ├── training_table_side_emissive.png
+│   │   │   │           │   ├── training_table_top.png
+│   │   │   │           │   └── training_table_top_emissive.png
 │   │   │   │           ├── font/
 │   │   │   │           ├── gui/
 │   │   │   │           │   ├── wheel/

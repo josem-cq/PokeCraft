@@ -1,6 +1,7 @@
 package com.jose.pokecraft.selftest;
 
 import com.jose.pokecraft.PokeCraftMod;
+import com.jose.pokecraft.ai.MobOrderManager;
 import com.jose.pokecraft.block.MobJarBlockEntity;
 import com.jose.pokecraft.pokedex.EntityConfig;
 import com.jose.pokecraft.pokedex.PokedexManager;
@@ -19,6 +20,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.entity.EntityTypeTest;
@@ -158,6 +160,35 @@ public final class SelfTestRun {
     }
 
     private boolean quick;
+    private int storedAllies;
+    private int chestCount;
+
+    /** Aliados del jugador que se guardaron en cofres al empezar. */
+    public int storedAllies() { return storedAllies; }
+
+    /**
+     * Las órdenes globales afectarían a los aliados del jugador: se guardan en bolas dentro de cofres detrás de la
+     * barrera de bedrock (se generan los cofres que hagan falta). {@code clean} o la siguiente ejecución los devuelve.
+     */
+    private void storeAllies() {
+        List<Mob> allies = new ArrayList<>(level.getEntities(EntityTypeTest.forClass(Mob.class),
+                m -> m.isAlive() && MobOrderManager.isFriendly(m) && ownerId.equals(MobOrderManager.getOwnerId(m))
+                        && !m.getPersistentData().getBoolean(SelfTestContext.SUBJECT_KEY)));
+        Properties old = SelfTestReport.readState();
+        try {
+            chestCount = Integer.parseInt(old.getProperty("chestCount", "0"));
+        } catch (NumberFormatException e) {
+            chestCount = 0;
+        }
+        if (allies.isEmpty()) return;
+        List<ItemStack> balls = new ArrayList<>();
+        for (Mob mob : allies) {
+            balls.add(com.jose.pokecraft.ai.MobRetrieval.toBall(mob));
+            mob.discard();
+        }
+        storedAllies = balls.size();
+        chestCount = Math.max(chestCount, arena.storeInChests(balls));
+    }
 
     /** Velocidad del servidor durante la prueba (equivale a {@code /tick rate 10000}: lo más rápido posible). */
     private static final float TEST_TICK_RATE = 10000.0F;
@@ -179,6 +210,7 @@ public final class SelfTestRun {
         if (fresh) {
             arena.clearJarRow(totalForReport);
         }
+        storeAllies();
         CompoundTag backup = new CompoundTag();
         backup.put("pokedex", PokedexManager.get(player).serializeNBT(server.registryAccess()));
         backup.put("main", player.getMainHandItem().saveOptional(server.registryAccess()));
@@ -206,6 +238,7 @@ public final class SelfTestRun {
         st.setProperty("origin.y", Integer.toString(origin.getY()));
         st.setProperty("origin.z", Integer.toString(origin.getZ()));
         st.setProperty("jarCount", Integer.toString(totalForReport));
+        st.setProperty("chestCount", Integer.toString(chestCount));
         st.setProperty("rule.doWeatherCycle", Boolean.toString(rules.getBoolean(GameRules.RULE_WEATHER_CYCLE)));
         st.setProperty("tickRate", Float.toString(server.tickRateManager().tickrate()));
         SelfTestReport.writeState(st);
@@ -335,7 +368,21 @@ public final class SelfTestRun {
             origin = player.blockPosition();
         }
         SelfTestArena zone = new SelfTestArena(dim, origin);
-        return zone.cleanRow(count) + zone.reset();
+        int chests = 0;
+        try {
+            chests = Integer.parseInt(st.getProperty("chestCount", "0"));
+        } catch (NumberFormatException ignored) {
+            // sin cofres guardados
+        }
+        int span = Math.max(count, chests);
+        // Las bolas de los aliados guardados vuelven al jugador antes de quitar los cofres; sin jugador se dejan.
+        boolean includeChests = player != null;
+        if (includeChests) {
+            for (ItemStack ball : zone.takeChestItems(span)) {
+                if (!player.addItem(ball)) player.drop(ball, false);
+            }
+        }
+        return zone.cleanRow(span, includeChests) + zone.reset();
     }
 
     /** Elimina del mundo los blancos y mobs de prueba. Devuelve cuántos. */

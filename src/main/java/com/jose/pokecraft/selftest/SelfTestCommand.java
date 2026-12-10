@@ -108,12 +108,8 @@ public final class SelfTestCommand {
         if (!(level.getChunkSource().getGenerator() instanceof FlatLevelSource)) return fail(c, "not_flat");
         if (level.getDifficulty() == Difficulty.PEACEFUL) return fail(c, "peaceful");
 
-        // Las órdenes globales (todos quietos, ataque directo) afectan a TODOS los aliados del jugador.
         SelfTestRun.cleanEntities(level);
         UUID id = player.getUUID();
-        List<? extends Mob> allies = level.getEntities(EntityTypeTest.forClass(Mob.class),
-                m -> MobOrderManager.isFriendly(m) && id.equals(MobOrderManager.getOwnerId(m)));
-        if (!allies.isEmpty()) return fail(c, "allies_present", allies.size());
 
         SelfTestReport report;
         BlockPos fixedOrigin = null;
@@ -151,7 +147,8 @@ public final class SelfTestCommand {
         if (queue.isEmpty()) return fail(c, "nothing");
 
         int total = queue.size() + skip.size();
-        SelfTestRun.start(player, report, queue, total, usedFilter, usedQuick, fixedOrigin);
+        SelfTestRun run = SelfTestRun.start(player, report, queue, total, usedFilter, usedQuick, fixedOrigin);
+        if (run.storedAllies() > 0) say(c, "allies_stored", run.storedAllies());
         say(c, "started", queue.size(), report.reportPathForChat());
         return queue.size();
     }

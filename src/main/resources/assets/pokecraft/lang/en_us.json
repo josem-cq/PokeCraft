@@ -188,7 +188,6 @@
   "message.pokecraft.selftest.not_flat": "The selftest only works in a superflat world.",
   "message.pokecraft.selftest.peaceful": "The selftest needs a difficulty other than Peaceful.",
   "message.pokecraft.selftest.already_running": "A selftest is already running. Use /pokecraft selftest stop to stop it.",
-  "message.pokecraft.selftest.allies_present": "You have %s loose captured allies. Store them in balls or jars before starting (global orders would affect them).",
   "message.pokecraft.selftest.nothing": "There are no capturable mobs to test with that filter.",
   "message.pokecraft.selftest.started": "Selftest started: %s mobs. Do not move or use items until it finishes. Report: %s",
   "message.pokecraft.selftest.progress": "Selftest: %s / %s mobs (now: %s)",
