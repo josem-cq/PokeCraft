@@ -28,15 +28,11 @@ import java.util.UUID;
  *  - {@link #cancelDirectAttack}: Shift + clic izquierdo con el palo.
  *  - {@link #stayAll}: Shift + clic derecho con el palo.
  * Solo afectan a los aliados que estén en la MISMA dimensión que el jugador y a un máximo de
- * {@link #ORDER_RADIUS} bloques de él; los demás no reciben la orden y conservan su modo y su objetivo.
+ * el alcance del bastón de él; los demás no reciben la orden y conservan su modo y su objetivo.
  * Solo se llama desde el servidor.
  */
 public final class DirectAttackManager {
-    /** Alcance máximo del ataque directo hacia donde mira el jugador (bloques). */
-    public static final double LOOK_RANGE = 80.0D;
-    /** Radio máximo (bloques) alrededor del jugador dentro del cual las órdenes globales alcanzan a sus aliados. */
-    public static final double ORDER_RADIUS = 80.0D;
-    private static final double ORDER_RADIUS_SQR = ORDER_RADIUS * ORDER_RADIUS;
+    // El radio de las órdenes globales es el alcance del bastón (ver StaffEnchants#reach).
     /** Mínimo de ticks entre dos peticiones de largo alcance del mismo jugador (el rayo no es gratis). */
     private static final int REQUEST_COOLDOWN_TICKS = 4;
     private static final String KEY_LAST_REQUEST = "PokeCraftLastDirectRequest";
@@ -48,7 +44,7 @@ public final class DirectAttackManager {
     // ---------------------------------------------------------------------------------------------
 
     /**
-     * Ataque directo de largo alcance: traza el rayo de mira del jugador (ver {@link AimRay}) hasta {@link #LOOK_RANGE} bloques y
+     * Ataque directo de largo alcance: traza el rayo de mira del jugador (ver {@link AimRay}) hasta el alcance del bastón y
      * ataca a la primera entidad viva que encuentre. Los bloques sólidos tapan la visión. Los aliados capturados
      * se atraviesan (no estorban la mira) y los ArmorStand se ignoran.
      * Solo alcanza entidades cargadas en el servidor, así que en la práctica el límite es también la distancia
@@ -115,7 +111,7 @@ public final class DirectAttackManager {
 
     /**
      * Ordena atacar a {@code clicked} a los aliados del jugador que estén en su dimensión y a un máximo de
-     * {@link #ORDER_RADIUS} bloques. Los que estén en Quieto, no tengan ataque, o estén en PVE y la víctima sea un
+     * el alcance del bastón. Los que estén en Quieto, no tengan ataque, o estén en PVE y la víctima sea un
      * jugador o un aliado de otro jugador, no participan.
      */
     public static void startDirectAttack(ServerPlayer player, Entity clicked) {
@@ -169,7 +165,7 @@ public final class DirectAttackManager {
             if (inRange.isEmpty()) {
                 if (hasOwnedAlliesBeyondRange(player)) {
                     player.displayClientMessage(Component.translatable(
-                            "message.pokecraft.direct_attack.out_of_range", (int) ORDER_RADIUS), true);
+                            "message.pokecraft.direct_attack.out_of_range", (int) StaffEnchants.reach(player)), true);
                 }
             } else {
                 player.displayClientMessage(Component.translatable(
@@ -226,16 +222,17 @@ public final class DirectAttackManager {
 
     /**
      * Aliados capturados del jugador que reciben una orden global: están cargados en el MISMO nivel que él y a no
-     * más de {@link #ORDER_RADIUS} bloques (comparación con distanceToSqr). Los de otras dimensiones o más lejanos
+     * más de el alcance del bastón (comparación con distanceToSqr). Los de otras dimensiones o más lejanos
      * quedan fuera y no cambian de modo ni de objetivo.
      */
     private static List<Mob> findAlliesInRange(ServerPlayer player) {
         ServerLevel level = player.serverLevel();
         UUID ownerId = player.getUUID();
+        double radius = StaffEnchants.reach(player);
         return new ArrayList<>(level.getEntities(EntityTypeTest.forClass(Mob.class),
                 // Un mob en Modo Venganza ignora las órdenes globales (todos quietos, ataque directo y su cancelación).
                 mob -> isOwnedAlly(mob, ownerId) && mob.level() == level
-                        && mob.distanceToSqr(player) <= ORDER_RADIUS_SQR));
+                        && mob.distanceToSqr(player) <= radius * radius));
     }
 
     /** ¿Tiene el jugador aliados cargados en su dimensión pero fuera del radio de las órdenes? (solo para avisar). */

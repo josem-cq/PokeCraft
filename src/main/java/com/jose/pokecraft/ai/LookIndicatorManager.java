@@ -24,8 +24,6 @@ import java.util.UUID;
  * mirar al mismo mob lo muestra otra vez.
  */
 public final class LookIndicatorManager {
-    /** Alcance de la mirada, en bloques. */
-    public static final double LOOK_RANGE = 80.0D;
     private static final int CHECK_INTERVAL_TICKS = 2;
 
     /** Jugador -> última entidad aliada sobre la que se mostró el indicador (solo hilo del servidor). */
@@ -73,57 +71,57 @@ public final class LookIndicatorManager {
     }
 
     /**
-     * La entidad viva más cercana en la línea de mira (ver {@link AimRay}), hasta el alcance del bastón
-     * ({@link StaffEnchants#reach}), sin atravesar bloques. Con Resonancia II los aliados propios (que brillan) también
-     * se alcanzan a través de bloques hasta {@link StaffEnchants#RESONANCE_RANGE}. Un mob en el aire tiene el triple
-     * de tolerancia de puntería.
+     * La entidad a la que apunta el jugador, hasta el alcance del bastón ({@link StaffEnchants#reach}); ver
+     * {@link #findEntityWithin}. Un aliado propio tiene prioridad sobre cualquier otro mob que se interponga cuando
+     * el bastón tiene Resonancia (varios aliados en fila: el más cercano).
      */
     public static LivingEntity findLookedEntity(ServerPlayer player) {
+        return findEntityWithin(player, StaffEnchants.reach(player));
+    }
+
+    /**
+     * La entidad viva más cercana en la línea de mira (ver {@link AimRay}) hasta {@code range} bloques, sin atravesar
+     * bloques. Con Resonancia los aliados propios tienen prioridad sobre cualquier otra entidad (aunque se interponga
+     * un mob), y con Resonancia II además se alcanzan a través de bloques. Un mob en el aire tiene el triple de
+     * tolerancia de puntería.
+     */
+    public static LivingEntity findEntityWithin(ServerPlayer player, double range) {
         AimRay.Aim aim = AimRay.of(player);
         Vec3 eye = aim.origin();
         Vec3 look = aim.direction();
-        double reach = StaffEnchants.reach(player);
-        Vec3 end = eye.add(look.scale(reach));
+        Vec3 end = eye.add(look.scale(range));
 
-        double limitSqr = reach * reach;
+        double limitSqr = range * range;
+        double blockSqr = limitSqr;
         HitResult blockHit = player.level().clip(
                 new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
         if (blockHit.getType() != HitResult.Type.MISS) {
-            limitSqr = blockHit.getLocation().distanceToSqr(eye);
+            blockSqr = blockHit.getLocation().distanceToSqr(eye);
         }
 
-        AABB search = new AABB(eye, end).inflate(1.0D);
+        boolean glows = StaffEnchants.glows(player);
+        boolean pierces = StaffEnchants.pierces(player);
+        AABB search = new AABB(eye, end).inflate(2.0D);
         LivingEntity nearest = null;
-        double nearestSqr = limitSqr;
+        double nearestSqr = blockSqr;
+        Mob ally = null;
+        double allySqr = Double.MAX_VALUE;
         for (LivingEntity candidate : player.level().getEntitiesOfClass(LivingEntity.class, search,
                 e -> e != player && e.isAlive() && !e.isSpectator() && e.isPickable())) {
             double distSqr = hitDistanceSqr(candidate, eye, end);
-            if (distSqr >= 0.0D && distSqr <= nearestSqr) {
+            if (distSqr < 0.0D || distSqr > limitSqr) continue;
+            if (distSqr <= nearestSqr) {
                 nearest = candidate;
                 nearestSqr = distSqr;
             }
-        }
-
-        // Resonancia II: aliados propios a través de bloques (solo ganan si están más cerca que lo visible).
-        if (StaffEnchants.pierces(player)) {
-            double range = StaffEnchants.RESONANCE_RANGE;
-            Vec3 farEnd = eye.add(look.scale(range));
-            double bestSqr = nearest == null ? range * range : Math.min(nearestSqr, range * range);
-            boolean found = false;
-            for (Mob ally : player.level().getEntitiesOfClass(Mob.class, new AABB(eye, farEnd).inflate(2.0D),
-                    m -> m.isAlive() && !m.isSpectator() && MobOrderManager.isFriendly(m)
-                            && player.getUUID().equals(MobOrderManager.getOwnerId(m)))) {
-                double distSqr = hitDistanceSqr(ally, eye, farEnd);
-                if (distSqr >= 0.0D && distSqr < bestSqr) {
-                    bestSqr = distSqr;
-                    nearest = ally;
-                    found = true;
-                }
+            if (glows && candidate instanceof Mob m && MobOrderManager.isFriendly(m)
+                    && player.getUUID().equals(MobOrderManager.getOwnerId(m))
+                    && (pierces || distSqr <= blockSqr) && distSqr < allySqr) {
+                ally = m;
+                allySqr = distSqr;
             }
-            if (!found && nearest == null) return null;
         }
-
-        return nearest;
+        return ally != null ? ally : nearest;
     }
 
     /** Distancia² del ojo al punto de impacto del rayo en la caja (con tolerancia), o -1 si no impacta. */

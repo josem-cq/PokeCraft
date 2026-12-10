@@ -13,15 +13,15 @@ import net.minecraft.world.item.enchantment.Enchantment;
 /**
  * Encantamientos del bastón (datapack, ver data/pokecraft/enchantment) y sus efectos. Funciona en cliente y servidor.
  *  - Alcance (1-3): sin él, el alcance del jugador; nivel 1 = 24, 2 = 48, 3 = 80 bloques.
- *  - Resonancia (1-2): los aliados propios brillan (solo para su dueño) a través de bloques hasta 80 bloques; el
- *    nivel 2 permite además ordenarles a través de bloques.
+ *  - Resonancia (1-2): los aliados propios brillan (solo para su dueño) a través de bloques dentro del alcance del
+ *    bastón (el de Alcance); el nivel 2 permite además ordenarles a través de bloques. No modifica el alcance.
  */
 public final class StaffEnchants {
     public static final ResourceKey<Enchantment> REACH = key("reach");
     public static final ResourceKey<Enchantment> RESONANCE = key("resonance");
 
-    /** Alcance máximo de la resonancia (brillo y órdenes a través de bloques). */
-    public static final double RESONANCE_RANGE = 80.0D;
+    /** Distancia máxima hasta la que se avisa de "fuera de alcance" al apuntar a un mob. */
+    public static final double OUT_OF_REACH_PROBE = 128.0D;
     private static final double[] REACH_BY_LEVEL = {0.0D, 24.0D, 48.0D, 80.0D};
 
     private StaffEnchants() {}

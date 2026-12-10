@@ -86,6 +86,7 @@ PokeCraft/
 │   │   │               │   │   └── WheelScreen.java
 │   │   │               │   ├── AimClient.java
 │   │   │               │   ├── AllyGlowClient.java
+│   │   │               │   ├── EnchantTooltipClient.java
 │   │   │               │   └── StaffArmPose.java
 │   │   │               ├── entity/
 │   │   │               │   └── PokeballProjectileEntity.java
@@ -224,8 +225,7 @@ PokeCraft/
 │   │   │   │   │       └── enchantment/
 │   │   │   │   │           ├── in_enchanting_table.json
 │   │   │   │   │           ├── non_treasure.json
-│   │   │   │   │           ├── on_random_loot.json
-│   │   │   │   │           └── tradeable.json
+│   │   │   │   │           └── on_random_loot.json
 │   │   │   │   └── pokecraft/
 │   │   │   │       ├── enchantment/
 │   │   │   │       │   ├── reach.json

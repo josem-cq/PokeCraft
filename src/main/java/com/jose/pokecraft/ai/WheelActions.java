@@ -47,7 +47,16 @@ public final class WheelActions {
         if (!holdsStaff(player) || player.isShiftKeyDown()) return;
 
         LivingEntity looked = LookIndicatorManager.findLookedEntity(player);
-        if (looked == null || looked instanceof ArmorStand) return;
+        if (looked == null) {
+            // ¿Hay un mob en la mira pero más allá del alcance del bastón?
+            LivingEntity far = LookIndicatorManager.findEntityWithin(player, StaffEnchants.OUT_OF_REACH_PROBE);
+            if (far != null && !(far instanceof ArmorStand)) {
+                player.displayClientMessage(Component.translatable("message.pokecraft.out_of_reach",
+                        (int) StaffEnchants.reach(player)), true);
+            }
+            return;
+        }
+        if (looked instanceof ArmorStand) return;
 
         if (looked instanceof Mob mob && MobOrderManager.isFriendly(mob)
                 && player.getUUID().equals(MobOrderManager.getOwnerId(mob))) {
@@ -100,8 +109,7 @@ public final class WheelActions {
         }
 
         Entity entity = player.serverLevel().getEntity(entityId);
-        double maxDistance = Math.max(StaffEnchants.reach(player),
-                StaffEnchants.pierces(player) ? StaffEnchants.RESONANCE_RANGE : 0.0D) + DISTANCE_MARGIN;
+        double maxDistance = StaffEnchants.reach(player) + DISTANCE_MARGIN;
         if (!(entity instanceof LivingEntity target) || !target.isAlive()
                 || target.distanceToSqr(player) > maxDistance * maxDistance) return;
 

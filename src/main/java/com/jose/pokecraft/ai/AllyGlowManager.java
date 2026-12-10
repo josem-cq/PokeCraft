@@ -15,7 +15,7 @@ import java.util.UUID;
 
 /**
  * Resonancia: mientras el dueño sostiene el bastón con el encantamiento, le envía qué aliados suyos (hasta
- * {@link StaffEnchants#RESONANCE_RANGE} bloques) deben brillar. El brillo es solo del cliente (ver AllyGlowClient):
+ * el alcance del bastón ({@link StaffEnchants#reach}) bloques) deben brillar. El brillo es solo del cliente (ver AllyGlowClient):
  * nadie más lo ve y el mob no recibe la etiqueta de brillo real.
  */
 public final class AllyGlowManager {
@@ -31,7 +31,7 @@ public final class AllyGlowManager {
         List<Integer> ids = new ArrayList<>();
         if (StaffEnchants.glows(player)) {
             ServerLevel level = player.serverLevel();
-            double r = StaffEnchants.RESONANCE_RANGE;
+            double r = StaffEnchants.reach(player);
             UUID owner = player.getUUID();
             for (Mob mob : level.getEntities(EntityTypeTest.forClass(Mob.class), m -> m.isAlive()
                     && MobOrderManager.isFriendly(m) && owner.equals(MobOrderManager.getOwnerId(m))

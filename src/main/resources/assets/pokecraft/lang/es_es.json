@@ -152,10 +152,10 @@
   "gui.pokecraft.wheel.pages": "[%1$s]  <  %2$d / %3$d  >  [%4$s]",
   "gui.pokecraft.wheel.hint": "Suelta el clic derecho para elegir",
   "gui.pokecraft.wheel.stat.none": "—",
-  "tooltip.pokecraft.training_staff.1": "Mantén clic derecho sobre un mob: abre la rueda de órdenes (hasta 80 bloques)",
+  "tooltip.pokecraft.training_staff.1": "Mantén clic derecho sobre un mob: abre la rueda de órdenes (según su alcance)",
   "tooltip.pokecraft.training_staff.2": "Aliado propio: modos y guardar en bola; W aplica la poción, S alterna PVP / PVE y A / D cambian de página",
   "tooltip.pokecraft.training_staff.3": "Otro mob: ordenar ataque directo o cancelarlo",
-  "tooltip.pokecraft.training_staff.4": "Clic izquierdo a otra entidad: ataque directo de tus aliados (hasta 80 bloques)",
+  "tooltip.pokecraft.training_staff.4": "Clic izquierdo a otra entidad: ataque directo de tus aliados (según su alcance)",
   "tooltip.pokecraft.training_staff.5": "Shift + clic izquierdo: cancela el ataque directo",
   "tooltip.pokecraft.training_staff.6": "Shift + clic derecho: todos tus aliados se quedan quietos",
   "item.pokecraft.pocket_microcircuit": "Micro Circuito Integrado de Bolsillo",
@@ -220,5 +220,8 @@
   "message.pokecraft.selftest.resume_other_dimension": "Para reanudar debes estar en la dimensión de la ejecución anterior (%s).",
   "message.pokecraft.selftest.resumed_at_origin": "Te he llevado a la zona de pruebas original (%s) para reanudar.",
   "enchantment.pokecraft.reach": "Alcance",
-  "enchantment.pokecraft.resonance": "Resonancia"
+  "enchantment.pokecraft.resonance": "Resonancia",
+  "enchantment.pokecraft.reach.desc": "Aumenta el alcance del Bastón de Entrenamiento (todas sus funciones): 24, 48 y 80 bloques.",
+  "enchantment.pokecraft.resonance.desc": "Tus aliados brillan a través de bloques dentro del alcance del bastón. Nivel II: permite darles órdenes a través de bloques.",
+  "message.pokecraft.out_of_reach": "Fuera de alcance (alcance del bastón: %1$s bloques)"
 }

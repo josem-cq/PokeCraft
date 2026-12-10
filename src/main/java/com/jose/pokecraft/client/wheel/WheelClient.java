@@ -76,7 +76,7 @@ public final class WheelClient {
         double blockSqr = block.getLocation().distanceToSqr(eye);
         double reach = StaffEnchants.reach(player);
         boolean pierce = StaffEnchants.pierces(player);
-        double range = pierce ? Math.max(reach, StaffEnchants.RESONANCE_RANGE) : reach;
+        double range = StaffEnchants.OUT_OF_REACH_PROBE;
         Vec3 end = eye.add(look.scale(range));
         for (LivingEntity e : mc.level.getEntitiesOfClass(LivingEntity.class, new AABB(eye, end).inflate(2.0D),
                 x -> x != player && x.isAlive() && !x.isSpectator() && x.isPickable())) {
@@ -84,7 +84,7 @@ public final class WheelClient {
             Optional<Vec3> hit = box.clip(eye, end);
             if (hit.isEmpty() && !box.contains(eye)) continue;
             double d = box.contains(eye) ? 0.0D : eye.distanceToSqr(hit.get());
-            if (d < blockSqr || (pierce && AllyGlowClient.has(e.getId()))) return true;
+            if (d < blockSqr || (pierce && d <= reach * reach && AllyGlowClient.has(e.getId()))) return true;
         }
         return false;
     }
