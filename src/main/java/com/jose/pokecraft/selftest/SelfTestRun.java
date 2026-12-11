@@ -35,6 +35,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.UUID;
@@ -507,8 +508,22 @@ public final class SelfTestRun {
         watchdogTripped = false;
         mobWorst = SelfTestStatus.SKIP;
         report.markStart(id);
+        recordStats(type, id);
         if (idx % 10 == 0) {
             player.sendSystemMessage(Component.translatable("message.pokecraft.selftest.progress", idx, queue.size(), id));
+        }
+    }
+
+    /**
+     * Guarda los atributos y datos del tipo para el {@code mobs.csv}. Nunca debe tumbar la prueba: si algo falla (un mob
+     * de mod con constructor problemático) se anota el error en una columna y se sigue.
+     */
+    private void recordStats(EntityType<?> type, String id) {
+        try {
+            report.recordStats(id, MobStatsProbe.collect(type, level));
+        } catch (Exception | LinkageError e) {
+            report.detail("[" + id + " / stats] " + e);
+            report.recordStats(id, Map.of("selftest.stats_error", String.valueOf(e)));
         }
     }
 

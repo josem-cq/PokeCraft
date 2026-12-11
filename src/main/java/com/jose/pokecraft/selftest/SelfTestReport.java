@@ -15,12 +15,15 @@ import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Stream;
 
 /**
@@ -28,8 +31,11 @@ import java.util.stream.Stream;
  * <ul>
  *   <li>{@code journal.tsv}: START/END de cada mob (se escribe y cierra en el acto: sobrevive a un crash).</li>
  *   <li>{@code steps.tsv}: un resultado por paso.</li>
+ *   <li>{@code stats.tsv}: atributos y datos de cada mob (clave/valor), ver {@link MobStatsProbe}.</li>
  *   <li>{@code details.log}: trazas completas de excepciones.</li>
  *   <li>{@code report.txt}: informe legible (se reescribe tras cada mob).</li>
+ *   <li>{@code mobs.csv}: una fila por mob y una columna por dato/atributo, para ordenar y filtrar en una hoja de
+ *       cálculo (se reescribe junto con {@code report.txt}).</li>
  *   <li>{@code backup.dat}: PokéDex y manos del jugador originales, para restaurarlas aunque el juego se cierre.</li>
  * </ul>
  * Además {@code pokecraft-selftest/state.properties} guarda la última ejecución y las reglas originales del mundo.
@@ -38,6 +44,9 @@ import java.util.stream.Stream;
 public final class SelfTestReport {
     private static final Logger LOGGER = LogUtils.getLogger();
     public static final Path ROOT = FMLPaths.GAMEDIR.get().resolve("pokecraft-selftest");
+
+    /** Separador del CSV. Con Excel en configuración regional española cámbialo a ';'. */
+    public static final char CSV_DELIMITER = ',';
 
     private final Path dir;
 
@@ -67,6 +76,8 @@ public final class SelfTestReport {
     public Path dir() { return dir; }
 
     public Path reportFile() { return dir.resolve("report.txt"); }
+
+    public Path statsCsvFile() { return dir.resolve("mobs.csv"); }
 
     public Path backupFile() { return dir.resolve("backup.dat"); }
 
@@ -132,6 +143,16 @@ public final class SelfTestReport {
 
     public void recordStep(String mobId, String step, SelfTestStatus status, long ticks, String detail) {
         append("steps.tsv", mobId + "\t" + step + "\t" + status + "\t" + ticks + "\t" + clean(detail));
+    }
+
+    /** Guarda los datos de un mob (columna -> valor) en {@code stats.tsv}; el CSV se construye a partir de él. */
+    public void recordStats(String mobId, Map<String, String> values) {
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, String> e : values.entrySet()) {
+            if (sb.length() > 0) sb.append(System.lineSeparator());
+            sb.append(mobId).append('\t').append(clean(e.getKey())).append('\t').append(clean(e.getValue()));
+        }
+        if (sb.length() > 0) append("stats.tsv", sb.toString());
     }
 
     public void detail(String text) {
@@ -258,6 +279,7 @@ public final class SelfTestReport {
         StringBuilder sb = new StringBuilder();
         sb.append("=== POKECRAFT SELFTEST ===\n");
         sb.append("Ejecución: ").append(runName()).append('\n');
+        sb.append("CSV por mob (atributos y datos): mobs.csv\n");
         sb.append("Estado: ").append(complete ? "COMPLETO" : "INCOMPLETO").append('\n');
         if (note != null) sb.append("Motivo: ").append(note).append('\n');
         sb.append("Mobs probados: ").append(c.tested());
@@ -306,5 +328,86 @@ public final class SelfTestReport {
         } catch (IOException e) {
             LOGGER.error("No se pudo escribir el informe", e);
         }
+
+        writeStatsCsv(statuses, crashed, steps);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // CSV por mob
+    // ---------------------------------------------------------------------------------------------
+
+    /**
+     * Escribe {@code mobs.csv}: una fila por mob y una columna por dato. Las primeras columnas son el id, el mod, el
+     * resultado del selftest y los pasos con aviso o fallo; después las de {@link MobStatsProbe#LEADING_COLUMNS} y por
+     * último todas las demás en orden alfabético (atributos, tags de entidad, interfaces...). El NOMBRE de cada columna
+     * dice dónde se guarda el dato en el juego y la celda es su valor; una celda vacía significa "este mob no lo tiene".
+     */
+    private void writeStatsCsv(Map<String, SelfTestStatus> statuses, Set<String> crashed, List<String[]> steps) {
+        List<String[]> rows = readTsv("stats.tsv", 3);
+        if (rows.isEmpty()) return;
+
+        Map<String, Map<String, String>> perMob = new LinkedHashMap<>();
+        Set<String> extra = new TreeSet<>();
+        for (String[] row : rows) {
+            if (row.length < 3) continue;
+            perMob.computeIfAbsent(row[0], k -> new HashMap<>()).put(row[1], row[2]);
+            if (!MobStatsProbe.LEADING_COLUMNS.contains(row[1])) extra.add(row[1]);
+        }
+
+        Map<String, List<String>> problems = new HashMap<>();
+        for (String[] row : steps) {
+            if (row.length >= 3 && (row[2].equals("FAIL") || row[2].equals("WARN"))) {
+                problems.computeIfAbsent(row[0], k -> new ArrayList<>()).add(row[1] + ":" + row[2]);
+            }
+        }
+
+        List<String> header = new ArrayList<>(List.of("mob_id", "mod", "selftest.status", "selftest.problem_steps"));
+        int fixed = header.size();
+        header.addAll(MobStatsProbe.LEADING_COLUMNS);
+        header.addAll(extra);
+
+        Set<String> ids = new LinkedHashSet<>(perMob.keySet());
+        ids.addAll(statuses.keySet());
+
+        StringBuilder sb = new StringBuilder();
+        appendCsvLine(sb, header);
+        for (String id : ids) {
+            Map<String, String> data = perMob.getOrDefault(id, Map.of());
+            List<String> cells = new ArrayList<>(header.size());
+            int colon = id.indexOf(':');
+            cells.add(id);
+            cells.add(colon > 0 ? id.substring(0, colon) : "");
+            SelfTestStatus status = statuses.get(id);
+            cells.add(crashed.contains(id) ? "CRASH" : status != null ? status.toString() : "");
+            cells.add(String.join(" ", problems.getOrDefault(id, List.of())));
+            for (int i = fixed; i < header.size(); i++) {
+                String column = header.get(i);
+                String value = data.get(column);
+                if (value == null) value = column.startsWith(MobStatsProbe.TAG_PREFIX) ? "0" : "";
+                cells.add(value);
+            }
+            appendCsvLine(sb, cells);
+        }
+
+        try {
+            Files.writeString(statsCsvFile(), sb.toString(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            LOGGER.error("No se pudo escribir mobs.csv", e);
+        }
+    }
+
+    private static void appendCsvLine(StringBuilder sb, List<String> cells) {
+        for (int i = 0; i < cells.size(); i++) {
+            if (i > 0) sb.append(CSV_DELIMITER);
+            sb.append(csv(cells.get(i)));
+        }
+        sb.append('\n');
+    }
+
+    private static String csv(@Nullable String value) {
+        if (value == null || value.isEmpty()) return "";
+        boolean quote = value.indexOf(CSV_DELIMITER) >= 0 || value.indexOf('"') >= 0
+                || value.indexOf('\n') >= 0 || value.indexOf('\r') >= 0;
+        return quote ? '"' + value.replace("\"", "\"\"") + '"' : value;
     }
 }
